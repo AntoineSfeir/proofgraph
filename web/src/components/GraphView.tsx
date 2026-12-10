@@ -10,13 +10,14 @@ interface Props {
   height: number;
 }
 
-const SURFACE = "#0f172a";
 const NODE_DIM = "#64748b";
-const NODE_LIT = "#10b981"; // proof entities
+const NODE_LIT = "#10b981";
+const NODE_RING = "#0f172a";
 const LINK_DIM = "#334155";
 const LINK_LIT = "#10b981";
 const TEXT = "#cbd5e1";
-const TEXT_DIM = "#64748b";
+const TEXT_FADED = "#475569";
+const LABEL_LIT = "#6ee7b7";
 
 interface FGNode {
   id: string;
@@ -37,7 +38,15 @@ function endpointId(end: string | FGNode): string {
   return typeof end === "string" ? end : end.id;
 }
 
-/** Force-directed knowledge-graph explorer. Proof-relevant nodes/edges light up. */
+function endpoint(end: string | FGNode): FGNode | null {
+  return typeof end === "string" ? null : end;
+}
+
+/**
+ * Force-directed knowledge-graph explorer.
+ * With a proof selected: its edges run animated particles, its nodes glow,
+ * relation names appear on the proof edges, and everything else recedes.
+ */
 export default function GraphView({ graph, highlight, width, height }: Props) {
   const fgRef = useRef<ForceGraphMethods<FGNode, FGLink> | undefined>(undefined);
 
@@ -51,11 +60,13 @@ export default function GraphView({ graph, highlight, width, height }: Props) {
   );
 
   useEffect(() => {
-    const t = setTimeout(() => fgRef.current?.zoomToFit(400, 60), 500);
+    const t = setTimeout(() => fgRef.current?.zoomToFit(400, 80), 500);
     return () => clearTimeout(t);
   }, [data]);
 
-  const hasHighlight = highlight !== null && highlight.factIds.size > 0;
+  const active = highlight !== null && highlight.factIds.size > 0;
+  const litFact = (l: FGLink) => active && highlight.factIds.has(l.factId);
+  const litNode = (id: string) => active && highlight.entities.has(id);
 
   return (
     <ForceGraph2D<FGNode, FGLink>
@@ -63,36 +74,72 @@ export default function GraphView({ graph, highlight, width, height }: Props) {
       width={width}
       height={height}
       graphData={data}
-      backgroundColor={SURFACE}
+      backgroundColor="rgba(0,0,0,0)"
       enableNodeDrag={true}
-      linkColor={(l) =>
-        hasHighlight && highlight.factIds.has(l.factId) ? LINK_LIT : LINK_DIM
-      }
-      linkWidth={(l) => (hasHighlight && highlight.factIds.has(l.factId) ? 2 : 1)}
-      linkDirectionalArrowLength={4}
-      linkDirectionalArrowRelPos={0.95}
+      linkCurvature={0.12}
+      linkColor={(l) => (litFact(l) ? LINK_LIT : LINK_DIM)}
+      linkWidth={(l) => (litFact(l) ? 2 : 1)}
+      linkLineDash={(l) => (active && !litFact(l) ? [2, 3] : null)}
+      linkDirectionalArrowLength={(l) => (litFact(l) ? 5 : 3.5)}
+      linkDirectionalArrowRelPos={0.92}
+      linkDirectionalParticles={(l) => (litFact(l) ? 2 : 0)}
+      linkDirectionalParticleWidth={2.6}
+      linkDirectionalParticleSpeed={0.0065}
+      linkDirectionalParticleColor={() => LINK_LIT}
       linkLabel={(l) =>
-        `${endpointId(l.source)} ${l.relation} ${endpointId(l.target)} (${l.confidence.toFixed(2)})`
+        `${endpointId(l.source)} — ${l.relation} → ${endpointId(l.target)}  (${l.confidence.toFixed(2)})`
       }
+      linkCanvasObjectMode={() => "after"}
+      linkCanvasObject={(link, ctx, globalScale) => {
+        // Relation names ride the proof edges.
+        if (!litFact(link)) return;
+        const a = endpoint(link.source);
+        const b = endpoint(link.target);
+        if (!a || !b) return;
+        const mx = ((a.x ?? 0) + (b.x ?? 0)) / 2;
+        const my = ((a.y ?? 0) + (b.y ?? 0)) / 2;
+        const fontSize = 9.5 / globalScale;
+        ctx.font = `500 ${fontSize}px ui-monospace, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const label = link.relation;
+        const w = ctx.measureText(label).width;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.fillRect(mx - w / 2 - 3 / globalScale, my - fontSize * 0.75, w + 6 / globalScale, fontSize * 1.5);
+        ctx.fillStyle = LABEL_LIT;
+        ctx.fillText(label, mx, my);
+      }}
       nodeLabel={(n) => `${n.id} — ${n.degree} fact${n.degree === 1 ? "" : "s"}`}
       nodeCanvasObject={(node, ctx, globalScale) => {
-        const lit = hasHighlight && highlight.entities.has(node.id);
-        const r = Math.min(3 + node.degree, 8);
+        const lit = litNode(node.id);
+        const faded = active && !lit;
+        const r = Math.min(3.5 + node.degree * 0.9, 8);
+
+        ctx.save();
+        if (faded) ctx.globalAlpha = 0.4;
+
+        if (lit) {
+          ctx.shadowColor = NODE_LIT;
+          ctx.shadowBlur = 14;
+        }
         ctx.beginPath();
         ctx.arc(node.x ?? 0, node.y ?? 0, r, 0, 2 * Math.PI);
         ctx.fillStyle = lit ? NODE_LIT : NODE_DIM;
         ctx.fill();
+        ctx.shadowBlur = 0;
+
         // 2px surface ring so overlapping marks stay separable.
         ctx.lineWidth = 2 / globalScale;
-        ctx.strokeStyle = SURFACE;
+        ctx.strokeStyle = NODE_RING;
         ctx.stroke();
 
         const fontSize = 11 / globalScale;
-        ctx.font = `${fontSize}px ui-sans-serif, system-ui`;
+        ctx.font = `${lit ? 600 : 400} ${fontSize}px ui-sans-serif, system-ui`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
-        ctx.fillStyle = lit || !hasHighlight ? TEXT : TEXT_DIM;
-        ctx.fillText(node.id, node.x ?? 0, (node.y ?? 0) + r + 2 / globalScale);
+        ctx.fillStyle = lit ? TEXT : faded ? TEXT_FADED : TEXT;
+        ctx.fillText(node.id, node.x ?? 0, (node.y ?? 0) + r + 3 / globalScale);
+        ctx.restore();
       }}
       nodePointerAreaPaint={(node, color, ctx) => {
         // Hit target bigger than the mark.
