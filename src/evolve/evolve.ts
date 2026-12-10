@@ -13,10 +13,11 @@
  * The reasoning kernel is never touched. Only the rulebook evolves.
  */
 
+import { Chainer } from "../reason/chainer.js";
 import type { Store } from "../db.js";
 import type { EvalQuestion, Rule } from "../types.js";
 import { benchmark, improves, type BenchmarkResult } from "./benchmark.js";
-import { mineCandidates, signature, type CandidateRule } from "./mine.js";
+import { mineCandidates, signature, type CandidateRule, type GroundAtoms } from "./mine.js";
 
 export interface GenerationReport {
   generation: number;
@@ -41,6 +42,28 @@ function relationVocabulary(store: Store, active: Rule[]): string[] {
   return [...rels];
 }
 
+/**
+ * Materialize the deductive closure (ground atoms derivable under the current
+ * rules) for support-based candidate pruning. Mining over the closure — not
+ * just the base facts — is what lets later generations build on relations
+ * that only earlier discoveries made derivable.
+ */
+function deductiveClosure(store: Store, active: Rule[], relations: string[]): GroundAtoms {
+  const byRelation = new Map<string, [string, string][]>();
+  for (const rel of relations) {
+    const chainer = new Chainer(store, active);
+    const answers = chainer.query({ subject: "?s", relation: rel, object: "?o" });
+    const pairs: [string, string][] = [];
+    for (const a of answers) {
+      const s = a.bindings["?s"];
+      const o = a.bindings["?o"];
+      if (s !== undefined && o !== undefined) pairs.push([s, o]);
+    }
+    byRelation.set(rel, pairs);
+  }
+  return { byRelation };
+}
+
 export function evolve(
   store: Store,
   opts: { maxGenerations?: number; proposer?: (known: Set<string>) => CandidateRule[] } = {},
@@ -63,9 +86,10 @@ export function evolve(
     const known = new Set(store.allRules().map((r) => signature(r.head, r.body)));
 
     const targets = [...new Set(questions.map((q) => q.goal.relation))];
+    const vocab = relationVocabulary(store, active);
     const candidates = opts.proposer
       ? opts.proposer(known)
-      : mineCandidates(relationVocabulary(store, active), targets, known);
+      : mineCandidates(vocab, targets, known, deductiveClosure(store, active, vocab));
 
     let best: { candidate: CandidateRule; result: BenchmarkResult } | null = null;
     const nearMisses: { candidate: CandidateRule; result: BenchmarkResult }[] = [];

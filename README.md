@@ -32,8 +32,11 @@ npm test          # offline smoke test, no API needed
 ### The UI (no API credentials needed)
 
 ```bash
-npx tsx src/cli.ts load-rules corpus/sample/rules.json
 npx tsx src/cli.ts seed-demo    # demo facts with verified source spans
+npx tsx src/cli.ts load-evals corpus/sample/evals.json
+npx tsx src/cli.ts evolve       # discover the inference rules from scratch
+npx tsx src/cli.ts load-rules corpus/sample/event-rules.json
+npx tsx src/cli.ts load-constraints corpus/sample/constraints.json
 npm run server                  # API on :4321
 npm run ui                      # Vite dev server on :5173
 ```
@@ -77,7 +80,9 @@ Every line is a claim, every leaf is a quote you can check.
 |---|---|
 | `ingest <domain.json> <doc> [...]` | Extract triples from documents, verify evidence quotes, store with provenance |
 | `load-rules <rules.json>` | Load or update inference rules |
-| `ask "<s> <r> <o>"` | Prove a goal; terms starting with `?` are variables |
+| `ask "<s> <r> <o>" [--at YYYY-MM-DD]` | Prove a goal; `?terms` are variables; `--at` restricts to facts valid on that date. When nothing is provable, abduction names the smallest missing premises that would complete a proof |
+| `check` | Contradiction sweep: derive everything, flag functional-constraint violations with both proofs |
+| `load-constraints <constraints.json>` | Declare functional relations ("one object per subject at a time") |
 | `facts` | List stored facts with source spans |
 | `alias <name> <canonical>` | Merge two names for the same entity |
 | `load-evals <evals.json>` | Load the held-out eval questions (the evolution fitness function) |
@@ -94,14 +99,18 @@ Database path defaults to `./proofgraph.db` (override with `PROOFGRAPH_DB`). Ext
 - **The kernel is boring on purpose.** The chainer has no heuristics and no network access. Given the same facts and rules it always produces the same proofs.
 - **The LLM proposes; the graph disposes.** Language models fill in schema-constrained tuples and (later) suggest rules. They never assert truth directly.
 - **"I don't know" is a feature.** No proof means no answer — not a confident guess.
-- **Confidence is honest.** Extraction confidence and rule confidence multiply along proof paths, so a shaky 3-hop answer *says* it's shaky.
+- **Confidence is honest.** Extraction confidence and rule confidence multiply along proof paths, so a shaky 3-hop answer *says* it's shaky. Independent proofs of the same answer combine by noisy-OR (`1 − ∏(1 − cᵢ)`): corroboration raises confidence, but never to certainty.
+- **Facts live in time.** Every fact can carry a validity interval; a proof is only valid where its premises' intervals overlap, and `--at` asks what was provable on a given date.
+- **Events are entities.** An n-ary happening (who played, where, when) becomes an event node with binary role edges (`headlined`, `held_at`, `held_on`) — the kernel stays binary, the structure stays queryable.
+- **Failure is informative.** When no proof exists, abduction reports the smallest set of missing premises that would complete one — "I don't know, but here is exactly what would change that."
 
 ## Roadmap
 
 - [x] P0/P1 — extraction with span verification, provenance store, backward chainer with proof trees
 - [x] P2 — React UI: graph explorer, proof-tree inspector with source highlighting
 - [x] P3 — evolution loop: mined + LLM-proposed rules scored against held-out evals, lineage, generational bootstrapping
+- [x] P3.6 — reasoning upgrades: temporal validity intervals + as-of queries, event reification, functional constraints + contradiction sweep, noisy-OR corroboration, closure-based candidate pruning, abduction
 - [ ] P3.5 — rule genealogy view in the UI; eval-question auto-generation from fresh documents
-- [ ] P4 — local extraction lane (GLiNER), contradiction sweep, temporal facts
+- [ ] P4 — local extraction lane (GLiNER)
 
 **A caution that is part of the design:** the eval set is the fitness function, so the eval set is what can be gamed (the DGM paper's objective-hacking lesson). Rules here can only overfit as far as the evals are narrow — grow the eval set with every new document, and never show proposers the expected answers.

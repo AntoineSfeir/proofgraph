@@ -1,0 +1,24 @@
+[
+  {
+    "name": "performed_in_via_headline",
+    "comment": "Headlining a show at a venue means performing in that venue's city.",
+    "head": { "subject": "?artist", "relation": "performed_in", "object": "?city" },
+    "body": [
+      { "subject": "?artist", "relation": "headlined", "object": "?show" },
+      { "subject": "?show", "relation": "held_at", "object": "?venue" },
+      { "subject": "?venue", "relation": "located_in", "object": "?city" }
+    ],
+    "confidence": 0.95
+  },
+  {
+    "name": "performed_in_via_opening",
+    "comment": "Opening a show at a venue means performing in that venue's city.",
+    "head": { "subject": "?artist", "relation": "performed_in", "object": "?city" },
+    "body": [
+      { "subject": "?artist", "relation": "opened", "object": "?show" },
+      { "subject": "?show", "relation": "held_at", "object": "?venue" },
+      { "subject": "?venue", "relation": "located_in", "object": "?city" }
+    ],
+    "confidence": 0.95
+  }
+]

@@ -18,6 +18,8 @@ interface Seed {
   doc: string;
   quote: string;
   confidence: number;
+  validFrom?: string;
+  validTo?: string;
 }
 
 const SEEDS: Seed[] = [
@@ -28,6 +30,7 @@ const SEEDS: Seed[] = [
     doc: "corpus/sample/scene-report.md",
     quote: "Meridian Audio Group acquired Copper Wire Records in March",
     confidence: 1.0,
+    validFrom: "2026-03-01",
   },
   {
     subject: "meridian audio group",
@@ -85,6 +88,48 @@ const SEEDS: Seed[] = [
     quote: "Hollow Palms is signed to Copper Wire Records",
     confidence: 1.0,
   },
+  // The June 5 show: an n-ary happening represented as an event entity
+  // connected by binary role facts (so the kernel stays binary).
+  {
+    subject: "show:saturn-2026-06-05",
+    relation: "held_at",
+    object: "saturn lounge",
+    doc: "corpus/sample/show-review.md",
+    quote: "the June 5 show at the Saturn Lounge",
+    confidence: 1.0,
+    validFrom: "2026-06-05",
+    validTo: "2026-06-05",
+  },
+  {
+    subject: "show:saturn-2026-06-05",
+    relation: "held_on",
+    object: "2026-06-05",
+    doc: "corpus/sample/show-review.md",
+    quote: "June 5 was the loudest night the old depot has seen in years",
+    confidence: 0.95,
+    validFrom: "2026-06-05",
+    validTo: "2026-06-05",
+  },
+  {
+    subject: "velvet antenna",
+    relation: "headlined",
+    object: "show:saturn-2026-06-05",
+    doc: "corpus/sample/show-review.md",
+    quote: "Velvet Antenna headlined the June 5 show at the Saturn Lounge",
+    confidence: 1.0,
+    validFrom: "2026-06-05",
+    validTo: "2026-06-05",
+  },
+  {
+    subject: "hollow palms",
+    relation: "opened",
+    object: "show:saturn-2026-06-05",
+    doc: "corpus/sample/show-review.md",
+    quote: "Hollow Palms opened the show with an hour of\nshimmering drones",
+    confidence: 1.0,
+    validFrom: "2026-06-05",
+    validTo: "2026-06-05",
+  },
 ];
 
 export function seedDemo(store: Store, repoRoot: URL): number {
@@ -105,6 +150,8 @@ export function seedDemo(store: Store, repoRoot: URL): number {
       spanEnd: span.end,
       confidence: s.confidence,
       extractor: "seed",
+      validFrom: s.validFrom ?? null,
+      validTo: s.validTo ?? null,
     });
     inserted += 1;
   }

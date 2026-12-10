@@ -99,10 +99,13 @@ const server = createServer((req, res) => {
       req.on("data", (chunk: Buffer) => (body += chunk.toString("utf8")));
       req.on("end", () => {
         try {
-          const { goal } = JSON.parse(body) as { goal: string };
+          const { goal, at } = JSON.parse(body) as { goal: string; at?: string | null };
           const chainer = new Chainer(store);
-          const answers = chainer.query(parseGoal(goal));
-          json(res, 200, { answers });
+          const parsed = parseGoal(goal);
+          const answers = chainer.query(parsed, { at: at ?? null });
+          // When nothing is provable, say what evidence would complete a proof.
+          const missing = answers.length === 0 ? chainer.abduce(parsed, { at: at ?? null }) : [];
+          json(res, 200, { answers, missing });
         } catch (err) {
           json(res, 400, { error: err instanceof Error ? err.message : String(err) });
         }

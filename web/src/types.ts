@@ -1,5 +1,10 @@
 /** Mirrors of the server's wire types. */
 
+export interface Interval {
+  from: string | null;
+  to: string | null;
+}
+
 export interface Fact {
   id: number;
   subject: string;
@@ -11,6 +16,8 @@ export interface Fact {
   spanEnd: number | null;
   confidence: number;
   extractor: string;
+  validFrom: string | null;
+  validTo: string | null;
   createdAt: string;
 }
 
@@ -34,6 +41,8 @@ export interface Rule {
 export interface ProofNode {
   goal: Atom;
   confidence: number;
+  interval: Interval;
+  assumed?: boolean;
   fact?: Fact;
   rule?: Rule;
   children?: ProofNode[];
@@ -42,6 +51,13 @@ export interface ProofNode {
 export interface Answer {
   bindings: Record<string, string>;
   proof: ProofNode;
+  confidence: number;
+  proofCount: number;
+  interval: Interval;
+}
+
+export interface MissingPremises {
+  assume: Atom[];
 }
 
 export interface GraphNode {

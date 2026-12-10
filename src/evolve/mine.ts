@@ -30,15 +30,44 @@ export function signature(head: Atom, body: Atom[]): string {
 }
 
 /**
+ * A ground atom set — usually the deductive closure under the current rules —
+ * used to prune candidates whose body patterns have no instances in the data.
+ * This is the AMIE-style support check: a rule with zero body support can
+ * never fire, so scoring it is wasted work.
+ */
+export interface GroundAtoms {
+  /** relation → list of [subject, object] pairs */
+  byRelation: Map<string, [string, string][]>;
+}
+
+function hasChainSupport(g: GroundAtoms, r1: string, r2: string): boolean {
+  const a = g.byRelation.get(r1);
+  const b = g.byRelation.get(r2);
+  if (!a || !b) return false;
+  const mids = new Set(b.map(([s]) => s));
+  return a.some(([, o]) => mids.has(o));
+}
+
+function hasSharedObjectSupport(g: GroundAtoms, r1: string, r2: string): boolean {
+  const a = g.byRelation.get(r1);
+  const b = g.byRelation.get(r2);
+  if (!a || !b) return false;
+  const objs = new Set(b.map(([, o]) => o));
+  return a.some(([, o]) => objs.has(o));
+}
+
+/**
  * Enumerate candidates.
  * @param relations  every relation usable in a body (stored facts + heads of active rules)
  * @param targets    relations worth deriving (the eval questions' relations)
  * @param known      signatures of rules that already exist (any status)
+ * @param ground     deductive closure for support pruning (optional: no pruning without it)
  */
 export function mineCandidates(
   relations: string[],
   targets: string[],
   known: Set<string>,
+  ground?: GroundAtoms,
 ): CandidateRule[] {
   const rels = [...new Set(relations)].sort();
   const heads = [...new Set(targets)].sort();
@@ -56,7 +85,7 @@ export function mineCandidates(
 
     for (const r1 of rels) {
       // implication
-      if (r1 !== rH) {
+      if (r1 !== rH && (!ground || (ground.byRelation.get(r1)?.length ?? 0) > 0)) {
         push({
           name: `${rH}<-${r1}`,
           head,
@@ -66,26 +95,30 @@ export function mineCandidates(
         });
       }
       for (const r2 of rels) {
-        push({
-          name: `${rH}<-${r1}+${r2}`,
-          head,
-          body: [
-            { subject: "?x", relation: r1, object: "?y" },
-            { subject: "?y", relation: r2, object: "?z" },
-          ],
-          confidence: MINED_CONFIDENCE,
-          shape: "chain",
-        });
-        push({
-          name: `${rH}<-${r1}~${r2}`,
-          head,
-          body: [
-            { subject: "?x", relation: r1, object: "?y" },
-            { subject: "?z", relation: r2, object: "?y" },
-          ],
-          confidence: MINED_CONFIDENCE,
-          shape: "shared-object",
-        });
+        if (!ground || hasChainSupport(ground, r1, r2)) {
+          push({
+            name: `${rH}<-${r1}+${r2}`,
+            head,
+            body: [
+              { subject: "?x", relation: r1, object: "?y" },
+              { subject: "?y", relation: r2, object: "?z" },
+            ],
+            confidence: MINED_CONFIDENCE,
+            shape: "chain",
+          });
+        }
+        if (!ground || hasSharedObjectSupport(ground, r1, r2)) {
+          push({
+            name: `${rH}<-${r1}~${r2}`,
+            head,
+            body: [
+              { subject: "?x", relation: r1, object: "?y" },
+              { subject: "?z", relation: r2, object: "?y" },
+            ],
+            confidence: MINED_CONFIDENCE,
+            shape: "shared-object",
+          });
+        }
       }
     }
   }

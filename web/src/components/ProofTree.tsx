@@ -29,6 +29,11 @@ export default function ProofTree({ node, depth = 0, onOpenSource, activeSource 
           <div className="min-w-0 flex-1">
             <div className="text-[12.5px] leading-snug text-fg">
               {goal} <span className="tabular-nums text-dim">[{conf}]</span>
+              {(node.interval.from || node.interval.to) && (
+                <span className="ml-1.5 text-[10px] tabular-nums text-dim">
+                  {node.interval.from ?? "…"}→{node.interval.to ?? ""}
+                </span>
+              )}
             </div>
             {hasSource ? (
               <button

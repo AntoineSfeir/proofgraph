@@ -28,6 +28,14 @@ const TripleSchema = z.object({
     .min(0)
     .max(1)
     .describe("How directly the quote states the fact: 1.0 explicit, lower if inferred"),
+  valid_from: z
+    .string()
+    .nullable()
+    .describe("ISO date (YYYY-MM-DD) the fact became true, if the text states it; else null"),
+  valid_to: z
+    .string()
+    .nullable()
+    .describe("ISO date the fact stopped being true, if the text states it; else null"),
 });
 
 const ExtractionSchema = z.object({
@@ -47,7 +55,9 @@ Rules:
 - Extract only facts the text actually states. Do not use outside knowledge.
 - Every triple needs a short verbatim evidence quote copied exactly from the document. Triples with inexact quotes are discarded.
 - Name entities exactly as the document's most complete mention of them (e.g. "Meridian Audio Group", not "the company").
-- If a fact doesn't fit any allowed relation, skip it.`;
+- If a fact doesn't fit any allowed relation, skip it.
+- When the text gives timing ("in March", "since 2024", "until last year"), fill valid_from/valid_to with ISO dates; otherwise leave them null.
+- EVENTS: when a happening involves three or more things (who, where, when, with whom), do not force it into one triple. Mint an event entity named "show:<venue-slug>-<date>" (or "event:<slug>") and emit one triple per role (headlined/opened/held_at/held_on), each with its own quote.`;
 }
 
 export async function extractDocument(
@@ -107,6 +117,8 @@ export async function extractDocument(
       spanEnd: span.end,
       confidence: t.confidence,
       extractor: MODEL,
+      validFrom: t.valid_from,
+      validTo: t.valid_to,
     });
     result.accepted += 1;
   }

@@ -1,0 +1,3 @@
+{
+  "functional": ["located_in", "based_in", "held_at", "held_on"]
+}

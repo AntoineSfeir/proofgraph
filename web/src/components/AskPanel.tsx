@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ask, fetchVocab, type Vocab } from "../api";
-import type { Answer } from "../types";
+import type { Answer, MissingPremises } from "../types";
 
 interface Props {
   onAnswers: (answers: Answer[]) => void;
@@ -34,14 +34,19 @@ const EXAMPLES: Example[] = [
     note: "follows an acquisition",
   },
   {
-    question: "Which venue hosts Velvet Antenna?",
-    goal: "velvet_antenna performs_at ?venue",
-    note: "a single sourced fact",
-  },
-  {
     question: "Where has Hollow Palms performed?",
     goal: "hollow_palms performed_in ?city",
-    note: "no proof exists — it says so instead of guessing",
+    note: "proved through a concert event",
+  },
+  {
+    question: "Where is Ramona Quave based?",
+    goal: "ramona_quave based_in ?city",
+    note: "unprovable — watch it name the missing evidence",
+  },
+  {
+    question: "Who manages Velvet Antenna?",
+    goal: "?who manages velvet_antenna",
+    note: "nothing supports an answer, so it says so",
   },
 ];
 
@@ -68,6 +73,7 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState(false);
   const [lastQuestion, setLastQuestion] = useState<string | null>(null);
+  const [missing, setMissing] = useState<MissingPremises[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -87,12 +93,14 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
     try {
       const res = await ask(g.trim());
       onAnswers(res.answers);
+      setMissing(res.missing);
       setAsked(true);
       setLastQuestion(label ?? null);
       if (res.answers.length > 0) onSelect(res.answers[0] ?? null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       onAnswers([]);
+      setMissing([]);
       setAsked(true);
     } finally {
       setBusy(false);
@@ -240,12 +248,33 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
           <div className="mb-2 text-[11px] text-dim">{lastQuestion}</div>
         )}
         {asked && answers.length === 0 && !busy && (
-          <div className="mt-4 px-2 text-center text-[12px] leading-relaxed text-dim">
-            <span className="text-muted">no proof found</span>
-            <br />
-            nothing in the sources supports an answer,
-            <br />
-            so proofgraph says so instead of guessing
+          <div className="fade-up mt-4 px-2 text-[12px] leading-relaxed">
+            <div className="text-center text-dim">
+              <span className="text-muted">no proof found</span>
+              <br />
+              nothing in the sources supports an answer,
+              <br />
+              so proofgraph says so instead of guessing
+            </div>
+            {missing.length > 0 && (
+              <div className="mt-4 border border-focus/30 bg-focus/5 p-2.5">
+                <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-focus">
+                  what would close the gap
+                </div>
+                {missing.map((m, i) => (
+                  <div key={i} className="mb-1 text-[11.5px] text-muted">
+                    if established:{" "}
+                    {m.assume.map((a, j) => (
+                      <span key={j} className="text-fg">
+                        {j > 0 && <span className="text-dim"> and </span>}
+                        {a.subject} {a.relation.replaceAll("_", " ")} {a.object}
+                      </span>
+                    ))}
+                    <span className="text-dim"> — a proof would complete</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {answers.map((a, i) => {
@@ -255,7 +284,7 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
               ? parts.join(", ")
               : `${pretty(a.proof.goal.subject)} ${pretty(a.proof.goal.relation)} ${pretty(a.proof.goal.object)}`;
           const isSel = a === selected;
-          const conf = a.proof.confidence;
+          const conf = a.confidence;
           return (
             <button
               key={i}
@@ -275,11 +304,29 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
                 >
                   {label}
                 </span>
-                <span
-                  className="shrink-0 text-[11px] tabular-nums text-dim"
-                  title="confidence: how directly the evidence supports this chain"
-                >
-                  {Math.round(conf * 100)}% sure
+                <span className="flex shrink-0 items-baseline gap-1.5">
+                  {a.proofCount > 1 && (
+                    <span
+                      className="border border-proof/40 bg-proof/10 px-1 py-px text-[9.5px] text-proof"
+                      title="independently corroborated: multiple distinct proof chains reach this answer"
+                    >
+                      ×{a.proofCount} proofs
+                    </span>
+                  )}
+                  {(a.interval.from || a.interval.to) && (
+                    <span
+                      className="text-[10px] text-dim"
+                      title="when this answer holds"
+                    >
+                      {a.interval.from ?? "…"}→{a.interval.to ?? ""}
+                    </span>
+                  )}
+                  <span
+                    className="text-[11px] tabular-nums text-dim"
+                    title="confidence: how directly the evidence supports this chain; independent proofs raise it"
+                  >
+                    {Math.round(conf * 100)}% sure
+                  </span>
                 </span>
               </div>
               <div className="mt-1.5 h-0.5 overflow-hidden bg-line">

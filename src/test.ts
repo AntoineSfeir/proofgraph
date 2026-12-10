@@ -33,6 +33,8 @@ for (const [s, r, o] of facts) {
     spanEnd: null,
     confidence: 1.0,
     extractor: "seed",
+    validFrom: null,
+    validTo: null,
   });
 }
 
@@ -69,8 +71,8 @@ const chainer = new Chainer(store);
   assert.ok(hit, "3-hop inference: velvet antenna based_in new orleans");
   // confidence: artist_scene_city (0.7) * roster_follows_acquisition (0.9) * 1.0 facts = 0.63
   assert.ok(
-    Math.abs(hit.proof.confidence - 0.63) < 1e-9,
-    `confidence propagation, got ${hit.proof.confidence}`,
+    Math.abs(hit.confidence - 0.63) < 1e-9,
+    `confidence propagation, got ${hit.confidence}`,
   );
   assert.ok(hit.proof.rule, "answer carries a proof tree rooted in a rule");
 }
@@ -120,6 +122,155 @@ const chainer = new Chainer(store);
   assert.equal(locateQuote(doc, "is based in Baton Rouge"), null, "fabricated quote rejected");
 }
 
+// ── Temporal reasoning ───────────────────────────────────────────────────────
+{
+  const seedFact = (
+    s: string,
+    r: string,
+    o: string,
+    validFrom: string | null = null,
+    validTo: string | null = null,
+    confidence = 1.0,
+  ) =>
+    store.insertFact({
+      subject: s,
+      relation: r,
+      object: o,
+      sourceDoc: null,
+      evidenceQuote: null,
+      spanStart: null,
+      spanEnd: null,
+      confidence,
+      extractor: "seed",
+      validFrom,
+      validTo,
+    });
+
+  // Time-scope the acquisition: before March it hadn't happened.
+  store.db
+    .prepare("UPDATE facts SET valid_from = '2026-03-01' WHERE relation = 'acquired'")
+    .run();
+
+  const chainer = new Chainer(store);
+  const before = chainer.query(
+    { subject: "velvet antenna", relation: "signed_to", object: "meridian audio group" },
+    { at: "2026-01-15" },
+  );
+  assert.equal(before.length, 0, "as-of query before the acquisition finds no proof");
+
+  const after = new Chainer(store).query(
+    { subject: "velvet antenna", relation: "signed_to", object: "meridian audio group" },
+    { at: "2026-06-15" },
+  );
+  assert.equal(after.length, 1, "as-of query after the acquisition proves");
+  assert.equal(after[0]!.interval.from, "2026-03-01", "answer carries its validity interval");
+
+  // Non-overlapping premises can't combine: a fact valid only before March
+  // can't join the acquisition in one proof.
+  seedFact("stray cassette club", "signed_to", "copper wire records", null, "2026-01-31");
+  const stray = new Chainer(store).query({
+    subject: "stray cassette club",
+    relation: "signed_to",
+    object: "meridian audio group",
+  });
+  assert.equal(stray.length, 0, "premises with disjoint intervals never combine");
+}
+
+// ── Noisy-OR corroboration ───────────────────────────────────────────────────
+{
+  const seedFact = (s: string, r: string, o: string, doc: string, confidence: number) =>
+    store.insertFact({
+      subject: s,
+      relation: r,
+      object: o,
+      sourceDoc: doc,
+      evidenceQuote: null,
+      spanStart: null,
+      spanEnd: null,
+      confidence,
+      extractor: "seed",
+      validFrom: null,
+      validTo: null,
+    });
+  // The same fact from two independent documents.
+  seedFact("hollow palms", "based_in", "lafayette", "docA", 0.8);
+  seedFact("hollow palms", "based_in", "lafayette", "docB", 0.8);
+  const answers = new Chainer(store).query({
+    subject: "hollow palms",
+    relation: "based_in",
+    object: "?city",
+  });
+  const lafayette = answers.find((a) => a.bindings["?city"] === "lafayette");
+  assert.ok(lafayette, "corroborated fact provable");
+  assert.ok(lafayette.proofCount >= 2, "two distinct proofs counted");
+  // noisy-OR: 1 - (1-0.8)(1-0.8) = 0.96 (possibly higher with more proofs)
+  assert.ok(
+    lafayette.confidence >= 0.96 - 1e-9,
+    `corroboration raises confidence, got ${lafayette.confidence}`,
+  );
+  assert.ok(lafayette.confidence < 1, "confidence stays below certainty");
+}
+
+// ── Abduction ────────────────────────────────────────────────────────────────
+{
+  // "ramona based_in ?" is unprovable (she has no label), but the chain rule
+  // is one premise short — abduction should name it.
+  const chainer = new Chainer(store);
+  const none = chainer.query({ subject: "ramona quave", relation: "based_in", object: "?city" });
+  assert.equal(none.length, 0, "goal is unprovable");
+  const missing = chainer.abduce({
+    subject: "ramona quave",
+    relation: "based_in",
+    object: "?city",
+  });
+  assert.ok(missing.length > 0, "abduction finds missing premises");
+  assert.ok(
+    missing.some((m) =>
+      m.assume.some((a) => a.relation === "signed_to" && a.subject === "ramona quave"),
+    ),
+    `missing premise names the signed_to gap, got ${JSON.stringify(missing)}`,
+  );
+}
+
+// ── Contradiction sweep ──────────────────────────────────────────────────────
+{
+  const { sweep } = await import("./reason/consistency.js");
+  store.addConstraint("located_in");
+  assert.equal(sweep(store).length, 0, "consistent graph has no contradictions");
+
+  // Inject a conflicting extraction: the venue in a second city, same time.
+  store.insertFact({
+    subject: "saturn lounge",
+    relation: "located_in",
+    object: "baton rouge",
+    sourceDoc: "docC",
+    evidenceQuote: null,
+    spanStart: null,
+    spanEnd: null,
+    confidence: 0.7,
+    extractor: "seed",
+    validFrom: null,
+    validTo: null,
+  });
+  const found = sweep(store);
+  assert.equal(found.length, 1, "conflicting functional relation detected");
+  assert.equal(found[0]!.subject, "saturn lounge");
+  assert.ok(found[0]!.objects.includes("lafayette") && found[0]!.objects.includes("baton rouge"));
+
+  // Time-scoping BOTH sides dissolves the contradiction (the venue moved):
+  // an unbounded fact overlaps every era, so one-sided scoping rightly isn't enough.
+  store.db
+    .prepare("UPDATE facts SET valid_to = '2020-12-31' WHERE object = 'baton rouge'")
+    .run();
+  assert.equal(sweep(store).length, 1, "unbounded fact still overlaps the scoped one");
+  store.db
+    .prepare(
+      "UPDATE facts SET valid_from = '2021-01-01' WHERE object = 'lafayette' AND relation = 'located_in'",
+    )
+    .run();
+  assert.equal(sweep(store).length, 0, "disjoint eras are not a contradiction");
+}
+
 store.close();
 
 // ── Evolution loop ───────────────────────────────────────────────────────────
@@ -151,6 +302,8 @@ store.close();
       spanEnd: null,
       confidence: 1.0,
       extractor: "seed",
+      validFrom: null,
+      validTo: null,
     });
   }
   const evals = JSON.parse(

@@ -66,21 +66,67 @@ async function main(): Promise<void> {
       }
 
       case "ask": {
-        const goalInput = args.join(" ");
-        const goal = parseGoal(goalInput);
+        const atIdx = args.indexOf("--at");
+        let at: string | null = null;
+        let rest = args;
+        if (atIdx >= 0) {
+          at = args[atIdx + 1] ?? null;
+          rest = args.filter((_, i) => i !== atIdx && i !== atIdx + 1);
+        }
+        const goal = parseGoal(rest.join(" "));
         const chainer = new Chainer(store);
-        const answers = chainer.query(goal);
+        const answers = chainer.query(goal, { at });
         if (answers.length === 0) {
-          console.log("No proof found. (ProofGraph doesn't guess.)");
+          console.log(`No proof found${at ? ` as of ${at}` : ""}. (ProofGraph doesn't guess.)`);
+          const missing = chainer.abduce(goal, { at });
+          for (const m of missing) {
+            console.log(
+              `  …but if established: ${m.assume
+                .map((a) => `(${a.subject} ${a.relation} ${a.object})`)
+                .join(" and ")} — a proof would complete.`,
+            );
+          }
           break;
         }
         for (const answer of answers) {
           const bound = Object.entries(answer.bindings)
             .map(([v, val]) => `${v} = ${val}`)
             .join(", ");
-          console.log(`\nAnswer${bound ? `: ${bound}` : ""}  (confidence ${answer.proof.confidence.toFixed(2)})`);
+          const corroborated =
+            answer.proofCount > 1 ? `, ${answer.proofCount} independent proofs` : "";
+          console.log(
+            `\nAnswer${bound ? `: ${bound}` : ""}  (confidence ${answer.confidence.toFixed(2)}${corroborated})`,
+          );
           console.log(renderProof(answer.proof, 1));
         }
+        break;
+      }
+
+      case "check": {
+        const { sweep } = await import("./reason/consistency.js");
+        const contradictions = sweep(store);
+        if (contradictions.length === 0) {
+          console.log(
+            `No contradictions across ${store.constraints().length} constraints. The graph is consistent with itself.`,
+          );
+          break;
+        }
+        for (const c of contradictions) {
+          console.log(
+            `CONTRADICTION: ${c.subject} ${c.relation} → {${c.objects.join(", ")}} at overlapping times`,
+          );
+          for (const p of c.proofs) console.log(renderProof(p, 1));
+        }
+        process.exitCode = 1;
+        break;
+      }
+
+      case "load-constraints": {
+        const [path] = args;
+        if (!path) throw new Error("usage: proofgraph load-constraints <constraints.json>");
+        const raw = JSON.parse(readFileSync(path, "utf8")) as { functional: string[] };
+        for (const rel of raw.functional) store.addConstraint(rel, "functional");
+        console.log(`Loaded ${raw.functional.length} functional constraints.`);
         break;
       }
 
@@ -202,7 +248,9 @@ async function main(): Promise<void> {
             "",
             "  ingest <domain.json> <doc> [...docs]",
             "  load-rules <rules.json>",
-            '  ask "<subject> <relation> <object>"   (terms starting with ? are variables)',
+            '  ask "<s> <r> <o>" [--at YYYY-MM-DD]   (?terms are variables; --at = as of a date)',
+            "  check            (contradiction sweep over functional constraints)",
+            "  load-constraints <constraints.json>",
             "  facts",
             "  alias <name> <canonical>",
             "  seed-demo        (offline demo facts, no API needed)",

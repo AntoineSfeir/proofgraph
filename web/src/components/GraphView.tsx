@@ -113,6 +113,7 @@ export default function GraphView({ graph, highlight, width, height }: Props) {
       nodeCanvasObject={(node, ctx, globalScale) => {
         const lit = litNode(node.id);
         const faded = active && !lit;
+        const isEvent = node.id.startsWith("show:") || node.id.startsWith("event:");
         const r = Math.min(3.5 + node.degree * 0.9, 8);
 
         ctx.save();
@@ -123,7 +124,18 @@ export default function GraphView({ graph, highlight, width, height }: Props) {
           ctx.shadowBlur = 14;
         }
         ctx.beginPath();
-        ctx.arc(node.x ?? 0, node.y ?? 0, r, 0, 2 * Math.PI);
+        if (isEvent) {
+          // Events are diamonds: happenings, not things.
+          const x = node.x ?? 0;
+          const y = node.y ?? 0;
+          ctx.moveTo(x, y - r);
+          ctx.lineTo(x + r, y);
+          ctx.lineTo(x, y + r);
+          ctx.lineTo(x - r, y);
+          ctx.closePath();
+        } else {
+          ctx.arc(node.x ?? 0, node.y ?? 0, r, 0, 2 * Math.PI);
+        }
         ctx.fillStyle = lit ? NODE_LIT : NODE_DIM;
         ctx.fill();
         ctx.shadowBlur = 0;

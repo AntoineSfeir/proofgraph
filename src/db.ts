@@ -1,5 +1,13 @@
 import Database from "better-sqlite3";
-import type { Atom, Bindings, EvalQuestion, Fact, LineageEvent, Rule } from "./types.js";
+import type {
+  Atom,
+  Bindings,
+  Constraint,
+  EvalQuestion,
+  Fact,
+  LineageEvent,
+  Rule,
+} from "./types.js";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS entities (
@@ -52,6 +60,13 @@ CREATE TABLE IF NOT EXISTS eval_questions (
   source_doc TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS constraints (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  type       TEXT NOT NULL,           -- functional
+  relation   TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `;
 
 export class Store {
@@ -61,6 +76,20 @@ export class Store {
     this.db = new Database(path);
     this.db.pragma("journal_mode = WAL");
     this.db.exec(SCHEMA);
+    this.migrate();
+  }
+
+  /** Additive migrations for databases created before a column existed. */
+  private migrate(): void {
+    const cols = (
+      this.db.prepare("PRAGMA table_info(facts)").all() as { name: string }[]
+    ).map((c) => c.name);
+    if (!cols.includes("valid_from")) {
+      this.db.exec("ALTER TABLE facts ADD COLUMN valid_from TEXT");
+    }
+    if (!cols.includes("valid_to")) {
+      this.db.exec("ALTER TABLE facts ADD COLUMN valid_to TEXT");
+    }
   }
 
   /** Normalize an entity name and resolve through the alias table. */
@@ -100,10 +129,12 @@ export class Store {
     const object = this.touchEntity(f.object);
     const res = this.db
       .prepare(
-        `INSERT INTO facts (subject, relation, object, source_doc, evidence_quote, span_start, span_end, confidence, extractor)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO facts (subject, relation, object, source_doc, evidence_quote, span_start, span_end, confidence, extractor, valid_from, valid_to)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(subject, relation, object, source_doc) DO UPDATE SET
-           confidence = MAX(confidence, excluded.confidence)`,
+           confidence = MAX(confidence, excluded.confidence),
+           valid_from = excluded.valid_from,
+           valid_to = excluded.valid_to`,
       )
       .run(
         subject,
@@ -115,8 +146,22 @@ export class Store {
         f.spanEnd,
         f.confidence,
         f.extractor,
+        f.validFrom,
+        f.validTo,
       );
     return Number(res.lastInsertRowid);
+  }
+
+  addConstraint(relation: string, type: Constraint["type"] = "functional"): void {
+    this.db
+      .prepare(
+        "INSERT INTO constraints (type, relation) VALUES (?, ?) ON CONFLICT(relation) DO NOTHING",
+      )
+      .run(type, relation);
+  }
+
+  constraints(): Constraint[] {
+    return this.db.prepare("SELECT * FROM constraints ORDER BY id").all() as Constraint[];
   }
 
   /** Fetch facts matching a goal pattern; "?"-prefixed terms match anything. */
@@ -273,6 +318,8 @@ interface FactRow {
   span_end: number | null;
   confidence: number;
   extractor: string;
+  valid_from: string | null;
+  valid_to: string | null;
   created_at: string;
 }
 
@@ -299,6 +346,8 @@ function rowToFact(r: FactRow): Fact {
     spanEnd: r.span_end,
     confidence: r.confidence,
     extractor: r.extractor,
+    validFrom: r.valid_from,
+    validTo: r.valid_to,
     createdAt: r.created_at,
   };
 }

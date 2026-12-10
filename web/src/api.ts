@@ -1,4 +1,4 @@
-import type { Answer, GraphPayload, LineageEvent, Rule } from "./types";
+import type { Answer, GraphPayload, LineageEvent, MissingPremises, Rule } from "./types";
 
 async function get<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -34,13 +34,19 @@ export function fetchDoc(path: string): Promise<{ path: string; text: string }> 
   );
 }
 
-export async function ask(goal: string): Promise<{ answers: Answer[] }> {
+export async function ask(
+  goal: string,
+): Promise<{ answers: Answer[]; missing: MissingPremises[] }> {
   const res = await fetch("/api/ask", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ goal }),
   });
-  const body = (await res.json()) as { answers?: Answer[]; error?: string };
+  const body = (await res.json()) as {
+    answers?: Answer[];
+    missing?: MissingPremises[];
+    error?: string;
+  };
   if (!res.ok || body.error) throw new Error(body.error ?? `ask failed: ${res.status}`);
-  return { answers: body.answers ?? [] };
+  return { answers: body.answers ?? [], missing: body.missing ?? [] };
 }
