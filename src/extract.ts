@@ -12,7 +12,7 @@ import type { Store } from "./db.js";
 import type { DomainConfig, ExtractionResult } from "./types.js";
 import { locateQuote } from "./verify.js";
 
-const MODEL = process.env.PROOFGRAPH_MODEL ?? "claude-opus-5-5";
+const MODEL = process.env.DIANOIA_MODEL ?? "claude-opus-5-5";
 
 const TripleSchema = z.object({
   subject: z.string().describe("The subject entity, as named in the text"),

@@ -1,8 +1,10 @@
-# ProofGraph
+# dianoia
 
 A reasoning system where **facts trace to sources** and **rules trace to the evidence that earned them**.
 
-ProofGraph answers multi-hop questions over your documents and proves every step. It never guesses: a question either comes back with a complete proof chain — bottoming out in verbatim quotes from your sources — or it comes back with "no proof found."
+> *διάνοια* — Plato's word for step-by-step discursive reasoning: thinking *through* a chain of premises to a conclusion, as opposed to intuition. That distinction is this project's whole thesis.
+
+dianoia answers multi-hop questions over your documents and proves every step. It never guesses: a question either comes back with a complete proof chain — bottoming out in verbatim quotes from your sources — or it comes back with "no proof found."
 
 ## How it works
 
@@ -92,7 +94,7 @@ Every line is a claim, every leaf is a quote you can check.
 | `seed-demo` | Offline demo facts with verified source spans |
 | `stats` | Fact/rule counts |
 
-Database path defaults to `./proofgraph.db` (override with `PROOFGRAPH_DB`). Extraction model defaults to `claude-opus-5-5` (override with `PROOFGRAPH_MODEL`).
+Database path defaults to `./dianoia.db` (override with `DIANOIA_DB`). Extraction model defaults to `claude-opus-5-5` (override with `DIANOIA_MODEL`).
 
 ## Design principles
 

@@ -1,10 +1,10 @@
 {
-  "name": "proofgraph",
+  "name": "dianoia",
   "version": "0.1.0",
   "description": "A reasoning system where facts trace to sources and rules trace to the evidence that earned them.",
   "type": "module",
   "bin": {
-    "proofgraph": "./dist/cli.js"
+    "dianoia": "./dist/cli.js"
   },
   "scripts": {
     "build": "tsc",

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ask, fetchVocab, type Vocab } from "../api";
 import type { Answer, MissingPremises } from "../types";
 
@@ -76,6 +76,18 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
   const [missing, setMissing] = useState<MissingPremises[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const expertInputRef = useRef<HTMLInputElement>(null);
+  const subjSelectRef = useRef<HTMLSelectElement>(null);
+
+  // "/" anywhere focuses the question box.
+  useEffect(() => {
+    function focusAsk() {
+      (expertInputRef.current ?? subjSelectRef.current)?.focus();
+    }
+    window.addEventListener("dianoia:focus-ask", focusAsk);
+    return () => window.removeEventListener("dianoia:focus-ask", focusAsk);
+  }, []);
+
   useEffect(() => {
     fetchVocab()
       .then((v) => {
@@ -139,7 +151,12 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
         {mode === "guided" ? (
           <div className="space-y-1.5">
             <div className="flex gap-1.5">
-              <select value={subj} onChange={(e) => setSubj(e.target.value)} className={selectCls}>
+              <select
+                ref={subjSelectRef}
+                value={subj}
+                onChange={(e) => setSubj(e.target.value)}
+                className={selectCls}
+              >
                 <option value={ANY}>anyone / anything</option>
                 {vocab?.entities.map((en) => (
                   <option key={en} value={en}>
@@ -190,6 +207,7 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
           >
             <span className="flex items-center pl-2.5 pr-1 text-proof">❯</span>
             <input
+              ref={expertInputRef}
               value={goal}
               onChange={(e) => setGoal(e.target.value)}
               spellCheck={false}
@@ -256,7 +274,7 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
               <br />
               nothing in the sources supports an answer,
               <br />
-              so proofgraph says so instead of guessing
+              so dianoia says so instead of guessing
             </div>
             {missing.length > 0 && (
               <div className="mt-4 rounded-xl border border-focus/30 bg-focus/5 p-3">

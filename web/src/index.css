@@ -3,11 +3,11 @@
 @import "@fontsource-variable/inter";
 
 /*
- * Terminal, professionally dressed — second edition. The charcoal stays,
- * the machine still speaks JetBrains Mono and the documents still read in
- * serif, but the furniture is softer: floating rounded panes, hairline
- * borders, deep soft shadows, Inter for the explanatory prose, and one
- * signature spectrum hairline built from the validated accent hues.
+ * dianoia — step-by-step machine reasoning, dressed professionally.
+ * One semantic token set, four themes. Every utility below compiles to
+ * var(--color-*), so a data-theme attribute on <html> reskins the whole
+ * app, canvas included (GraphView reads the same variables at runtime).
+ * Accent trios are CVD-validated against each theme's own surfaces.
  */
 @theme {
   --color-bg: #0c0e12;
@@ -15,12 +15,12 @@
   --color-raised: #161b24;
   --color-line: #242c3a;
   --color-hair: rgba(215, 222, 233, 0.1);
-  --color-faint: rgba(215, 222, 233, 0.04);
+  --color-grid: #1a2029;
   --color-fg: #d7dee9;
   --color-muted: #8b94a7;
   --color-dim: #566070;
 
-  /* Accent roles, CVD-validated against the dark surfaces */
+  /* Accent roles */
   --color-proof: #10b981;   /* facts/edges that participate in a proof */
   --color-select: #d97706;  /* the selected element / cited passage */
   --color-focus: #0ea5e9;   /* interactive focus */
@@ -32,6 +32,54 @@
   /* Deep, soft elevation for floating panes and overlays */
   --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
   --shadow-lift: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Themes ─────────────────────────────────────────────────────────────── */
+
+[data-theme="midnight"] {
+  --color-bg: #0a0e1a;
+  --color-surface: #0e1526;
+  --color-raised: #131c33;
+  --color-line: #1f2b47;
+  --color-hair: rgba(217, 225, 242, 0.1);
+  --color-grid: #16203a;
+  --color-fg: #d9e1f2;
+  --color-muted: #8c97b4;
+  --color-dim: #576379;
+}
+
+[data-theme="dusk"] {
+  --color-bg: #121010;
+  --color-surface: #171412;
+  --color-raised: #1e1a16;
+  --color-line: #2e2822;
+  --color-hair: rgba(230, 222, 210, 0.1);
+  --color-grid: #211c17;
+  --color-fg: #e6ded2;
+  --color-muted: #a59a89;
+  --color-dim: #6e655a;
+}
+
+[data-theme="porcelain"] {
+  --color-bg: #f4f3f0;
+  --color-surface: #fbfaf8;
+  --color-raised: #ffffff;
+  --color-line: #e2dfd8;
+  --color-hair: rgba(29, 36, 48, 0.1);
+  --color-grid: #e7e4dd;
+  --color-fg: #1d2430;
+  --color-muted: #5a6372;
+  --color-dim: #8b93a3;
+
+  /* Darker accents for light surfaces (validated on #fbfaf8) */
+  --color-proof: #047857;
+  --color-select: #b45309;
+  --color-focus: #0369a1;
+
+  --shadow-float: 0 18px 50px rgba(29, 36, 48, 0.18), 0 0 0 1px rgba(29, 36, 48, 0.05);
+  --shadow-lift: 0 6px 16px rgba(29, 36, 48, 0.1);
+
+  color-scheme: light;
 }
 
 html,
@@ -48,60 +96,67 @@ body {
   font-size: 13px;
   color-scheme: dark;
 }
+[data-theme="porcelain"] body {
+  color-scheme: light;
+}
 
 ::selection {
-  background: rgba(14, 165, 233, 0.3);
+  background: color-mix(in srgb, var(--color-focus) 30%, transparent);
+}
+
+/* Keyboard navigation gets a visible, consistent ring */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+/* Respect vestibular comfort */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Slim, surface-matched scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #242c3a transparent;
+  scrollbar-color: var(--color-line) transparent;
 }
 *::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 *::-webkit-scrollbar-thumb {
-  background: #242c3a;
+  background: var(--color-line);
   border-radius: 4px;
 }
 *::-webkit-scrollbar-track {
   background: transparent;
 }
 
-/* The signature: a one-pixel spectrum strip drawn from the accent hues.
- * Decorative only — data colors stay the three validated accents. */
-.spectrum-hairline {
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    rgba(16, 185, 129, 0.9),
-    rgba(14, 165, 233, 0.9),
-    rgba(139, 92, 246, 0.8),
-    rgba(217, 119, 6, 0.9)
-  );
-  opacity: 0.65;
-}
-
-/* Confidence meter fill: proof-green flowing into focus-blue */
+/* Confidence meter fill */
 .meter-fill {
-  background: linear-gradient(90deg, #10b981, #0ea5e9);
+  background: var(--color-proof);
 }
 
 /* Faint dot grid behind the graph canvas */
 .dot-grid {
-  background-image: radial-gradient(circle, #1a2029 1px, transparent 1px);
+  background-image: radial-gradient(circle, var(--color-grid) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
 /* One-shot glow when a cited passage scrolls into view */
 @keyframes cite-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.6);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-select) 60%, transparent);
   }
   100% {
-    box-shadow: 0 0 0 12px rgba(217, 119, 6, 0);
+    box-shadow: 0 0 0 12px transparent;
   }
 }
 .cite-mark {

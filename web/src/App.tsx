@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchGraph, fetchVocab } from "./api";
 import { collectHighlight, type ProofHighlight } from "./proof";
+import { applyTheme, storedTheme, THEMES } from "./theme";
 import type { Answer, DocFocus, GraphPayload } from "./types";
 import AskPanel from "./components/AskPanel";
 import GraphView from "./components/GraphView";
@@ -10,7 +11,50 @@ import SourceViewer from "./components/SourceViewer";
 
 type RightPane = { kind: "source"; focus: DocFocus } | { kind: "rules" } | null;
 
-const WELCOMED_KEY = "proofgraph-welcomed";
+const WELCOMED_KEY = "dianoia-welcomed";
+
+function ThemePicker({
+  theme,
+  onPick,
+  onClose,
+}: {
+  theme: string;
+  onPick: (id: string) => void;
+  onClose: () => void;
+}) {
+  return (
+    <>
+      <div className="fixed inset-0 z-20" onClick={onClose} />
+      <div className="fade-up absolute right-2 top-11 z-30 w-48 overflow-hidden rounded-xl border border-hair bg-surface py-1 shadow-float">
+        {THEMES.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => {
+              onPick(t.id);
+              onClose();
+            }}
+            className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-[12px] transition-colors hover:bg-raised ${
+              theme === t.id ? "text-fg" : "text-muted"
+            }`}
+          >
+            <span
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-hair"
+              style={{ background: t.surface }}
+            >
+              {theme === t.id && <span className="text-[9px] text-proof">●</span>}
+            </span>
+            <span className="flex-1">{t.label}</span>
+            <span className="flex gap-1">
+              {t.accents.map((a) => (
+                <span key={a} className="h-1.5 w-1.5 rounded-full" style={{ background: a }} />
+              ))}
+            </span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
 
 function Welcome({
   docs,
@@ -29,11 +73,11 @@ function Welcome({
             every answer comes with receipts
           </span>
         </div>
-        <div className="spectrum-hairline mx-6 mt-3" />
+        <div className="mx-6 mt-3 border-t border-hair" />
         <div className="space-y-3 px-6 py-4 font-sans text-[12.5px] leading-relaxed text-muted">
           <p>
-            proofgraph reads documents, keeps only facts it can point back to,
-            and answers questions by chaining those facts together —{" "}
+            dianoia reads documents, keeps only facts it can point back to, and
+            answers questions by chaining those facts together —{" "}
             <span className="text-fg">never by guessing</span>.
           </p>
           <ol className="space-y-2">
@@ -89,6 +133,38 @@ export default function App() {
   const [welcomed, setWelcomed] = useState<boolean>(
     () => localStorage.getItem(WELCOMED_KEY) === "1",
   );
+  const [theme, setTheme] = useState<string>(() => storedTheme());
+  const [themeOpen, setThemeOpen] = useState(false);
+
+  function pickTheme(id: string) {
+    applyTheme(id);
+    setTheme(id);
+  }
+
+  // Keyboard: "/" focuses the ask box, "?" opens help, Esc closes layers.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const el = e.target as HTMLElement | null;
+      const typing =
+        el instanceof HTMLInputElement ||
+        el instanceof HTMLTextAreaElement ||
+        el instanceof HTMLSelectElement;
+      if (e.key === "Escape") {
+        setThemeOpen(false);
+        setRightPane(null);
+        return;
+      }
+      if (typing) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent("dianoia:focus-ask"));
+      } else if (e.key === "?") {
+        setWelcomed(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const [canvasSize, setCanvasSize] = useState({ w: 800, h: 600 });
@@ -128,11 +204,11 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-10 items-center gap-3 bg-raised px-4">
+      <header className="relative flex h-10 items-center gap-3 border-b border-hair bg-raised px-4">
         <div className="flex items-baseline gap-2">
           <span className="font-semibold text-proof">❯</span>
           <h1 className="text-[13px] font-semibold tracking-tight text-fg">
-            proofgraph
+            dianoia
           </h1>
           <span className="hidden font-sans text-[11px] text-dim lg:inline">
             facts trace to sources · rules trace to evidence
@@ -174,9 +250,21 @@ export default function App() {
           >
             rulebook
           </button>
+          <button
+            onClick={() => setThemeOpen((o) => !o)}
+            className={`flex h-full items-center gap-1.5 border-l border-line px-3 transition-colors ${
+              themeOpen ? "bg-surface text-fg" : "text-muted hover:bg-surface hover:text-fg"
+            }`}
+            title="Choose a theme"
+          >
+            <span className="h-2 w-2 rounded-full border border-hair bg-bg" />
+            theme
+          </button>
         </div>
+        {themeOpen && (
+          <ThemePicker theme={theme} onPick={pickTheme} onClose={() => setThemeOpen(false)} />
+        )}
       </header>
-      <div className="spectrum-hairline shrink-0" />
 
       <div className="flex min-h-0 flex-1 gap-2 p-2">
         {/* Left: ask + answers + proof tree */}
@@ -244,12 +332,14 @@ export default function App() {
               highlight={highlight}
               width={canvasSize.w}
               height={canvasSize.h}
+              theme={theme}
             />
           )}
           {graph && graph.nodes.length > 0 && (
             <div className="pointer-events-none absolute bottom-3 left-4 font-sans text-[11px] text-dim">
               drag nodes · hover an edge for its fact · pick an answer to light
-              its proof
+              its proof · <span className="font-mono">/</span> to ask ·{" "}
+              <span className="font-mono">esc</span> closes panes
             </div>
           )}
           {!welcomed && graph && graph.nodes.length > 0 && (

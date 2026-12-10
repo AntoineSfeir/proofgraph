@@ -12,7 +12,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { Store } from "../db.js";
 import { signature, type CandidateRule } from "./mine.js";
 
-const MODEL = process.env.PROOFGRAPH_MODEL ?? "claude-opus-5-5";
+const MODEL = process.env.DIANOIA_MODEL ?? "claude-opus-5-5";
 
 const AtomSchema = z.object({
   subject: z.string().describe('A variable like "?x" or a constant entity'),
