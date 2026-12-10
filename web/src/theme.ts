@@ -6,7 +6,7 @@
  * before first paint to avoid a flash.
  */
 
-export const THEME_KEY = "dianoia-theme";
+export const THEME_KEY = "modus-theme";
 
 export interface ThemeMeta {
   id: string;

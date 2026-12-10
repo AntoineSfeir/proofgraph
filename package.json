@@ -1,10 +1,10 @@
 {
-  "name": "dianoia",
+  "name": "modus",
   "version": "0.1.0",
   "description": "A reasoning system where facts trace to sources and rules trace to the evidence that earned them.",
   "type": "module",
   "bin": {
-    "dianoia": "./dist/cli.js"
+    "modus": "./dist/cli.js"
   },
   "scripts": {
     "build": "tsc",

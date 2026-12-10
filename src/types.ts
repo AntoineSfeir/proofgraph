@@ -1,4 +1,4 @@
-/** Core domain types for dianoia. */
+/** Core domain types for modus. */
 
 /**
  * A validity interval. Dates are ISO strings (YYYY-MM-DD); null means

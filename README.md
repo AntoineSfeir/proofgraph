@@ -1,10 +1,10 @@
-# dianoia
+# modus
 
 A reasoning system where **facts trace to sources** and **rules trace to the evidence that earned them**.
 
-> *διάνοια* — Plato's word for step-by-step discursive reasoning: thinking *through* a chain of premises to a conclusion, as opposed to intuition. That distinction is this project's whole thesis.
+> *modus ponens* — "if P then Q; P; therefore Q" — the oldest inference rule in logic, and the one this engine applies, step by checkable step, until a question is proven or honestly isn't.
 
-dianoia answers multi-hop questions over your documents and proves every step. It never guesses: a question either comes back with a complete proof chain — bottoming out in verbatim quotes from your sources — or it comes back with "no proof found."
+modus answers multi-hop questions over your documents and proves every step. It never guesses: a question either comes back with a complete proof chain — bottoming out in verbatim quotes from your sources — or it comes back with "no proof found."
 
 ## How it works
 
@@ -94,7 +94,7 @@ Every line is a claim, every leaf is a quote you can check.
 | `seed-demo` | Offline demo facts with verified source spans |
 | `stats` | Fact/rule counts |
 
-Database path defaults to `./dianoia.db` (override with `DIANOIA_DB`). Extraction model defaults to `claude-opus-5-5` (override with `DIANOIA_MODEL`).
+Database path defaults to `./modus.db` (override with `MODUS_DB`). Extraction model defaults to `claude-opus-5-5` (override with `MODUS_MODEL`).
 
 ## Design principles
 

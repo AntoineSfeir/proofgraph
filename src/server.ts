@@ -1,5 +1,5 @@
 /**
- * dianoia API server — a thin HTTP layer over the store and the chainer.
+ * modus API server — a thin HTTP layer over the store and the chainer.
  * Binds to localhost only. The Vite dev server proxies /api here.
  *
  *   GET  /api/graph          nodes + links derived from stored facts
@@ -16,8 +16,8 @@ import { Store } from "./db.js";
 import { Chainer } from "./reason/chainer.js";
 import { parseGoal } from "./goal.js";
 
-const PORT = Number(process.env.DIANOIA_PORT ?? 4321);
-const DB_PATH = process.env.DIANOIA_DB ?? "dianoia.db";
+const PORT = Number(process.env.MODUS_PORT ?? 4321);
+const DB_PATH = process.env.MODUS_DB ?? "modus.db";
 const REPO_ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const CORPUS_ROOT = resolve(REPO_ROOT, "corpus");
 
@@ -120,5 +120,5 @@ const server = createServer((req, res) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`dianoia API on http://127.0.0.1:${PORT} (db: ${DB_PATH})`);
+  console.log(`modus API on http://127.0.0.1:${PORT} (db: ${DB_PATH})`);
 });

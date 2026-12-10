@@ -11,7 +11,7 @@ import SourceViewer from "./components/SourceViewer";
 
 type RightPane = { kind: "source"; focus: DocFocus } | { kind: "rules" } | null;
 
-const WELCOMED_KEY = "dianoia-welcomed";
+const WELCOMED_KEY = "modus-welcomed";
 
 function ThemePicker({
   theme,
@@ -76,7 +76,7 @@ function Welcome({
         <div className="mx-6 mt-3 border-t border-hair" />
         <div className="space-y-3 px-6 py-4 font-sans text-[12.5px] leading-relaxed text-muted">
           <p>
-            dianoia reads documents, keeps only facts it can point back to, and
+            modus reads documents, keeps only facts it can point back to, and
             answers questions by chaining those facts together —{" "}
             <span className="text-fg">never by guessing</span>.
           </p>
@@ -157,7 +157,7 @@ export default function App() {
       if (typing) return;
       if (e.key === "/") {
         e.preventDefault();
-        window.dispatchEvent(new CustomEvent("dianoia:focus-ask"));
+        window.dispatchEvent(new CustomEvent("modus:focus-ask"));
       } else if (e.key === "?") {
         setWelcomed(false);
       }
@@ -208,7 +208,7 @@ export default function App() {
         <div className="flex items-baseline gap-2">
           <span className="font-semibold text-proof">❯</span>
           <h1 className="text-[13px] font-semibold tracking-tight text-fg">
-            dianoia
+            modus
           </h1>
           <span className="hidden font-sans text-[11px] text-dim lg:inline">
             facts trace to sources · rules trace to evidence

@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * dianoia CLI.
+ * modus CLI.
  *
- *   dianoia ingest <domain.json> <doc.md> [...more docs]   extract + verify + store
- *   dianoia load-rules <rules.json>                        load/replace rules by name
- *   dianoia ask "<subject> <relation> <object>"            prove a goal ("?x" = variable)
- *   dianoia facts                                          list stored facts
- *   dianoia alias <name> <canonical>                       merge an entity alias
- *   dianoia stats                                          counts
+ *   modus ingest <domain.json> <doc.md> [...more docs]   extract + verify + store
+ *   modus load-rules <rules.json>                        load/replace rules by name
+ *   modus ask "<subject> <relation> <object>"            prove a goal ("?x" = variable)
+ *   modus facts                                          list stored facts
+ *   modus alias <name> <canonical>                       merge an entity alias
+ *   modus stats                                          counts
  *
- * Database path: DIANOIA_DB env var, default ./dianoia.db
+ * Database path: MODUS_DB env var, default ./modus.db
  */
 
 import { readFileSync } from "node:fs";
@@ -19,7 +19,7 @@ import { extractDocument } from "./extract.js";
 import { parseGoal } from "./goal.js";
 import type { DomainConfig, Rule } from "./types.js";
 
-const DB_PATH = process.env.DIANOIA_DB ?? "dianoia.db";
+const DB_PATH = process.env.MODUS_DB ?? "modus.db";
 
 async function main(): Promise<void> {
   const [, , command, ...args] = process.argv;
@@ -30,7 +30,7 @@ async function main(): Promise<void> {
       case "ingest": {
         const [domainPath, ...docs] = args;
         if (!domainPath || docs.length === 0) {
-          throw new Error("usage: dianoia ingest <domain.json> <doc> [...docs]");
+          throw new Error("usage: modus ingest <domain.json> <doc> [...docs]");
         }
         const domain = JSON.parse(readFileSync(domainPath, "utf8")) as DomainConfig;
         for (const doc of docs) {
@@ -47,7 +47,7 @@ async function main(): Promise<void> {
 
       case "load-rules": {
         const [rulesPath] = args;
-        if (!rulesPath) throw new Error("usage: dianoia load-rules <rules.json>");
+        if (!rulesPath) throw new Error("usage: modus load-rules <rules.json>");
         const raw = JSON.parse(readFileSync(rulesPath, "utf8")) as Array<
           Pick<Rule, "name" | "head" | "body" | "confidence">
         >;
@@ -77,7 +77,7 @@ async function main(): Promise<void> {
         const chainer = new Chainer(store);
         const answers = chainer.query(goal, { at });
         if (answers.length === 0) {
-          console.log(`No proof found${at ? ` as of ${at}` : ""}. (dianoia doesn't guess.)`);
+          console.log(`No proof found${at ? ` as of ${at}` : ""}. (modus doesn't guess.)`);
           const missing = chainer.abduce(goal, { at });
           for (const m of missing) {
             console.log(
@@ -123,7 +123,7 @@ async function main(): Promise<void> {
 
       case "load-constraints": {
         const [path] = args;
-        if (!path) throw new Error("usage: dianoia load-constraints <constraints.json>");
+        if (!path) throw new Error("usage: modus load-constraints <constraints.json>");
         const raw = JSON.parse(readFileSync(path, "utf8")) as { functional: string[] };
         for (const rel of raw.functional) store.addConstraint(rel, "functional");
         console.log(`Loaded ${raw.functional.length} functional constraints.`);
@@ -142,7 +142,7 @@ async function main(): Promise<void> {
 
       case "alias": {
         const [alias, canonical] = args;
-        if (!alias || !canonical) throw new Error("usage: dianoia alias <name> <canonical>");
+        if (!alias || !canonical) throw new Error("usage: modus alias <name> <canonical>");
         store.addAlias(alias, canonical);
         console.log(`"${alias}" now resolves to "${store.resolveEntity(alias)}".`);
         break;
@@ -150,7 +150,7 @@ async function main(): Promise<void> {
 
       case "load-evals": {
         const [evalsPath] = args;
-        if (!evalsPath) throw new Error("usage: dianoia load-evals <evals.json>");
+        if (!evalsPath) throw new Error("usage: modus load-evals <evals.json>");
         const raw = JSON.parse(readFileSync(evalsPath, "utf8")) as Array<{
           goal: string;
           expected: Record<string, string>[];
@@ -244,7 +244,7 @@ async function main(): Promise<void> {
       default:
         console.log(
           [
-            "dianoia — facts trace to sources, rules trace to evidence",
+            "modus — facts trace to sources, rules trace to evidence",
             "",
             "  ingest <domain.json> <doc> [...docs]",
             "  load-rules <rules.json>",

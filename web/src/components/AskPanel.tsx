@@ -84,8 +84,8 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
     function focusAsk() {
       (expertInputRef.current ?? subjSelectRef.current)?.focus();
     }
-    window.addEventListener("dianoia:focus-ask", focusAsk);
-    return () => window.removeEventListener("dianoia:focus-ask", focusAsk);
+    window.addEventListener("modus:focus-ask", focusAsk);
+    return () => window.removeEventListener("modus:focus-ask", focusAsk);
   }, []);
 
   useEffect(() => {
@@ -274,7 +274,7 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
               <br />
               nothing in the sources supports an answer,
               <br />
-              so dianoia says so instead of guessing
+              so modus says so instead of guessing
             </div>
             {missing.length > 0 && (
               <div className="mt-4 rounded-xl border border-focus/30 bg-focus/5 p-3">
