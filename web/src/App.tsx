@@ -281,7 +281,7 @@ export default function App() {
             />
           </div>
           {selected && (
-            <div className="fade-up max-h-[48%] overflow-y-auto border-t border-hair p-3">
+            <div className="fade-up max-h-[44%] overflow-y-auto border-t border-hair p-3">
               <div className="mb-2 flex items-center gap-2">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-dim">
                   proof

@@ -94,7 +94,7 @@ export default function RulesPanel({ onClose }: Props) {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && (
-          <div className="m-3 rounded-lg border border-red-900/60 bg-red-950/30 px-3 py-2 font-sans text-xs text-red-300">
+          <div className="m-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 font-sans text-xs text-danger">
             {error}
           </div>
         )}

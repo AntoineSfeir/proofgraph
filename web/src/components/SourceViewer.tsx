@@ -52,7 +52,7 @@ export default function SourceViewer({ focus, onClose }: Props) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
         {error && (
-          <div className="rounded-lg border border-red-900/60 bg-red-950/30 px-3 py-2 font-sans text-sm text-red-300">
+          <div className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 font-sans text-sm text-danger">
             {error}
           </div>
         )}
@@ -62,7 +62,7 @@ export default function SourceViewer({ focus, onClose }: Props) {
             {text.slice(0, focus.start)}
             <mark
               ref={markRef}
-              className="cite-mark rounded-sm bg-select/25 px-0.5 py-px text-amber-100 shadow-[inset_0_-1px_0_rgba(217,119,6,0.8)]"
+              className="cite-mark rounded-sm px-0.5 py-px"
             >
               {text.slice(focus.start, focus.end)}
             </mark>

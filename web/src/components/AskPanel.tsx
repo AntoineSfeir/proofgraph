@@ -61,6 +61,7 @@ function pretty(term: string): string {
 export default function AskPanel({ onAnswers, onSelect, answers, selected }: Props) {
   const [vocab, setVocab] = useState<Vocab | null>(null);
   const [mode, setMode] = useState<"guided" | "expert">("guided");
+  const [examplesOpen, setExamplesOpen] = useState(true);
 
   // Guided state
   const [subj, setSubj] = useState<string>(ANY);
@@ -107,6 +108,7 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
       onAnswers(res.answers);
       setMissing(res.missing);
       setAsked(true);
+      setExamplesOpen(false); // make room for the answers
       setLastQuestion(label ?? null);
       if (res.answers.length > 0) onSelect(res.answers[0] ?? null);
     } catch (e) {
@@ -226,37 +228,53 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
         )}
 
         {error && (
-          <div className="mt-2 rounded-lg border border-red-900/60 bg-red-950/30 px-2.5 py-1 font-sans text-[11px] text-red-300">
+          <div className="mt-2 rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-1 font-sans text-[11px] text-danger">
             {error}
           </div>
         )}
       </div>
 
-      {/* Example questions */}
+      {/* Example questions (collapse after the first ask to give answers room) */}
       <div className="border-b border-hair px-3 py-2.5">
-        <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-dim">
+        <button
+          onClick={() => setExamplesOpen((o) => !o)}
+          className="flex w-full items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-dim transition-colors hover:text-muted"
+          aria-expanded={examplesOpen}
+        >
+          <span
+            className={`inline-block transition-transform ${examplesOpen ? "rotate-90" : ""}`}
+          >
+            ▸
+          </span>
           try one
-        </div>
-        <div className="space-y-1">
-          {EXAMPLES.map((ex) => (
-            <button
-              key={ex.goal}
-              onClick={() => {
-                setGoal(ex.goal);
-                void run(ex.goal, ex.question);
-              }}
-              className="block w-full rounded-lg border border-transparent px-2 py-1 text-left transition-colors hover:border-hair hover:bg-raised/60"
-            >
-              <span className="font-sans text-[12px] text-muted">{ex.question}</span>
-              {ex.note && (
-                <span className="ml-1.5 font-sans text-[10.5px] text-dim">— {ex.note}</span>
-              )}
-            </button>
-          ))}
-        </div>
+          {!examplesOpen && (
+            <span className="font-sans font-normal normal-case tracking-normal">
+              · {EXAMPLES.length} example questions
+            </span>
+          )}
+        </button>
+        {examplesOpen && (
+          <div className="mt-1.5 space-y-1">
+            {EXAMPLES.map((ex) => (
+              <button
+                key={ex.goal}
+                onClick={() => {
+                  setGoal(ex.goal);
+                  void run(ex.goal, ex.question);
+                }}
+                className="block w-full rounded-lg border border-transparent px-2 py-1 text-left transition-colors hover:border-hair hover:bg-raised/60"
+              >
+                <span className="font-sans text-[12px] text-muted">{ex.question}</span>
+                {ex.note && (
+                  <span className="ml-1.5 font-sans text-[10.5px] text-dim">— {ex.note}</span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <div className="min-h-[108px] flex-1 overflow-y-auto p-3">
         {!asked && !busy && (
           <div className="mt-4 px-2 text-center font-sans text-[12px] leading-relaxed text-dim">
             answers appear here — every one with a complete,

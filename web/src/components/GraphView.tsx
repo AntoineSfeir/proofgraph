@@ -65,9 +65,15 @@ export default function GraphView({ graph, highlight, width, height, theme }: Pr
   );
 
   useEffect(() => {
-    const t = setTimeout(() => fgRef.current?.zoomToFit(400, 80), 500);
+    const t = setTimeout(() => fgRef.current?.zoomToFit(400, 100), 500);
     return () => clearTimeout(t);
   }, [data]);
+
+  // Re-center when the canvas is resized (a side pane opened or closed).
+  useEffect(() => {
+    const t = setTimeout(() => fgRef.current?.zoomToFit(300, 100), 250);
+    return () => clearTimeout(t);
+  }, [width, height]);
 
   const active = highlight !== null && highlight.factIds.size > 0;
   const litFact = (l: FGLink) => active && highlight.factIds.has(l.factId);
