@@ -1,4 +1,11 @@
-import type { Answer, GraphPayload, LineageEvent, MissingPremises, Rule } from "./types";
+import type {
+  Answer,
+  Contradiction,
+  GraphPayload,
+  LineageEvent,
+  MissingPremises,
+  Rule,
+} from "./types";
 
 async function get<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -34,13 +41,21 @@ export function fetchDoc(path: string): Promise<{ path: string; text: string }> 
   );
 }
 
+export function fetchCheck(): Promise<{
+  constraints: number;
+  contradictions: Contradiction[];
+}> {
+  return get<{ constraints: number; contradictions: Contradiction[] }>("/api/check");
+}
+
 export async function ask(
   goal: string,
+  at?: string | null,
 ): Promise<{ answers: Answer[]; missing: MissingPremises[] }> {
   const res = await fetch("/api/ask", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ goal }),
+    body: JSON.stringify({ goal, at: at ?? null }),
   });
   const body = (await res.json()) as {
     answers?: Answer[];

@@ -71,6 +71,19 @@ export interface GraphLink {
   relation: string;
   factId: number;
   confidence: number;
+  sourceDoc: string | null;
+  evidenceQuote: string | null;
+  spanStart: number | null;
+  spanEnd: number | null;
+  validFrom: string | null;
+  validTo: string | null;
+}
+
+export interface Contradiction {
+  relation: string;
+  subject: string;
+  objects: string[];
+  proofs: ProofNode[];
 }
 
 export interface GraphPayload {

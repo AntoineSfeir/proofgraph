@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import ForceGraph2D, { type ForceGraphMethods } from "react-force-graph-2d";
-import type { GraphPayload } from "../types";
+import type { GraphLink, GraphPayload } from "../types";
 import type { ProofHighlight } from "../proof";
 import { themeColors } from "../theme";
 
@@ -11,6 +11,10 @@ interface Props {
   height: number;
   /** Current theme id — canvas colors are re-read when it changes. */
   theme: string;
+  /** Click an entity to inspect its facts. */
+  onNodeClick?: (id: string) => void;
+  /** Click a fact's edge to jump to its evidence. */
+  onLinkClick?: (link: GraphLink) => void;
 }
 
 /** hex → rgba string for canvas fills that need transparency. */
@@ -48,7 +52,15 @@ function endpoint(end: string | FGNode): FGNode | null {
  * With a proof selected: its edges run animated particles, its nodes glow,
  * relation names appear on the proof edges, and everything else recedes.
  */
-export default function GraphView({ graph, highlight, width, height, theme }: Props) {
+export default function GraphView({
+  graph,
+  highlight,
+  width,
+  height,
+  theme,
+  onNodeClick,
+  onLinkClick,
+}: Props) {
   const fgRef = useRef<ForceGraphMethods<FGNode, FGLink> | undefined>(undefined);
 
   // The canvas can't use CSS variables; read the theme's live values once per switch.
@@ -87,6 +99,11 @@ export default function GraphView({ graph, highlight, width, height, theme }: Pr
       graphData={data}
       backgroundColor="rgba(0,0,0,0)"
       enableNodeDrag={true}
+      onNodeClick={(n) => onNodeClick?.(n.id)}
+      onLinkClick={(l) => {
+        const full = graph.links.find((gl) => gl.factId === l.factId);
+        if (full) onLinkClick?.(full);
+      }}
       linkCurvature={0.12}
       linkColor={(l) => (litFact(l) ? c.proof : c.line)}
       linkWidth={(l) => (litFact(l) ? 2 : 1)}

@@ -6,6 +6,8 @@ A reasoning system where **facts trace to sources** and **rules trace to the evi
 
 modus answers multi-hop questions over your documents and proves every step. It never guesses: a question either comes back with a complete proof chain — bottoming out in verbatim quotes from your sources — or it comes back with "no proof found."
 
+![A proved answer: the proof path lit in the knowledge graph, with the full evidence chain on the left](docs/screenshot-proof.png)
+
 ## How it works
 
 1. **Extraction (LLM, constrained).** An LLM reads documents and fills in `(subject, relation, object)` triples against a fixed relation schema. It cannot invent relation types, and every triple must carry a verbatim supporting quote. Any triple whose quote can't be located in the source document is rejected — hallucinated evidence never enters the graph.
@@ -46,8 +48,16 @@ npm run ui                      # Vite dev server on :5173
 Open http://localhost:5173 — a force-directed graph of the knowledge base, an
 ask panel, and a proof-tree inspector. Select an answer and the proof's entities
 and edges light up in the graph; click any cited quote and the source document
-opens with the exact passage highlighted. Entity names use underscores in
-queries (`velvet_antenna based_in ?city`); relations keep theirs.
+opens with the exact passage highlighted. Click any entity for everything the
+graph knows about it (each fact with its quote, one click from its source);
+click any edge to jump straight to the sentence that earned it. The **as of…**
+control replays a question at a past date — only facts valid on that day may
+enter a proof. The header's consistency chip sweeps every functional constraint
+against the full deductive closure and opens the contradiction report, each
+conflict carrying the complete proof of both sides. Entity names use underscores
+in queries (`velvet_antenna based_in ?city`); relations keep theirs.
+
+![The entity inspector: every fact touching an entity, with its evidence](docs/screenshot-entity.png)
 
 Try the reasoning engine on the bundled sample corpus (fictional music-scene documents):
 

@@ -76,6 +76,9 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
   const [lastQuestion, setLastQuestion] = useState<string | null>(null);
   const [missing, setMissing] = useState<MissingPremises[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** Optional as-of date: restrict proofs to facts valid on this day. */
+  const [at, setAt] = useState<string>("");
+  const [showAt, setShowAt] = useState(false);
 
   const expertInputRef = useRef<HTMLInputElement>(null);
   const subjSelectRef = useRef<HTMLSelectElement>(null);
@@ -104,7 +107,7 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
     setError(null);
     onSelect(null);
     try {
-      const res = await ask(g.trim());
+      const res = await ask(g.trim(), at || null);
       onAnswers(res.answers);
       setMissing(res.missing);
       setAsked(true);
@@ -142,13 +145,42 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
           <label className="text-[10px] font-semibold uppercase tracking-[0.16em] text-dim">
             ask a question
           </label>
-          <button
-            onClick={() => setMode(mode === "guided" ? "expert" : "guided")}
-            className="text-[10px] text-dim transition-colors hover:text-fg"
-          >
-            {mode === "guided" ? "expert mode" : "guided mode"}
-          </button>
+          <span className="flex items-baseline gap-2.5">
+            <button
+              onClick={() => {
+                if (showAt) setAt("");
+                setShowAt(!showAt);
+              }}
+              className={`text-[10px] transition-colors hover:text-fg ${
+                at ? "text-focus" : "text-dim"
+              }`}
+              title="Ask what was provable on a given date"
+            >
+              {at ? `as of ${at} ✕` : "as of…"}
+            </button>
+            <button
+              onClick={() => setMode(mode === "guided" ? "expert" : "guided")}
+              className="text-[10px] text-dim transition-colors hover:text-fg"
+            >
+              {mode === "guided" ? "expert mode" : "guided mode"}
+            </button>
+          </span>
         </div>
+
+        {showAt && (
+          <div className="fade-up mb-2 flex items-center gap-2">
+            <input
+              type="date"
+              value={at}
+              onChange={(e) => setAt(e.target.value)}
+              className="rounded-lg border border-line bg-bg px-2.5 py-1 text-[12px] text-fg outline-none transition-colors focus:border-focus"
+              aria-label="As-of date"
+            />
+            <span className="font-sans text-[10.5px] leading-tight text-dim">
+              only facts valid on this day can enter a proof
+            </span>
+          </div>
+        )}
 
         {mode === "guided" ? (
           <div className="space-y-1.5">
@@ -283,12 +315,15 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
           </div>
         )}
         {asked && lastQuestion && answers.length > 0 && (
-          <div className="mb-2 text-[11px] text-dim">{lastQuestion}</div>
+          <div className="mb-2 text-[11px] text-dim">
+            {lastQuestion}
+            {at && <span className="ml-1.5 text-focus">as of {at}</span>}
+          </div>
         )}
         {asked && answers.length === 0 && !busy && (
           <div className="fade-up mt-4 px-2 font-sans text-[12px] leading-relaxed">
             <div className="text-center text-dim">
-              <span className="text-muted">no proof found</span>
+              <span className="text-muted">no proof found{at ? ` as of ${at}` : ""}</span>
               <br />
               nothing in the sources supports an answer,
               <br />

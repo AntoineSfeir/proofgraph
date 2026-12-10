@@ -1,15 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchGraph, fetchVocab } from "./api";
+import { fetchCheck, fetchGraph, fetchVocab } from "./api";
 import { collectHighlight, type ProofHighlight } from "./proof";
 import { applyTheme, storedTheme, THEMES } from "./theme";
 import type { Answer, DocFocus, GraphPayload } from "./types";
 import AskPanel from "./components/AskPanel";
+import CheckPanel from "./components/CheckPanel";
+import EntityPanel from "./components/EntityPanel";
 import GraphView from "./components/GraphView";
 import ProofTree from "./components/ProofTree";
 import RulesPanel from "./components/RulesPanel";
 import SourceViewer from "./components/SourceViewer";
 
-type RightPane = { kind: "source"; focus: DocFocus } | { kind: "rules" } | null;
+type RightPane =
+  | { kind: "source"; focus: DocFocus }
+  | { kind: "rules" }
+  | { kind: "entity"; id: string }
+  | { kind: "check" }
+  | null;
 
 const WELCOMED_KEY = "modus-welcomed";
 
@@ -135,6 +142,13 @@ export default function App() {
   );
   const [theme, setTheme] = useState<string>(() => storedTheme());
   const [themeOpen, setThemeOpen] = useState(false);
+  const [issues, setIssues] = useState<number | null>(null);
+
+  useEffect(() => {
+    fetchCheck()
+      .then((d) => setIssues(d.contradictions.length))
+      .catch(() => setIssues(null));
+  }, []);
 
   function pickTheme(id: string) {
     applyTheme(id);
@@ -230,6 +244,22 @@ export default function App() {
             <div className="flex h-full items-center border-l border-line px-3 tabular-nums text-muted">
               {graph.nodes.length} entities · {graph.links.length} facts
             </div>
+          )}
+          {issues !== null && (
+            <button
+              onClick={() =>
+                setRightPane(rightPane?.kind === "check" ? null : { kind: "check" })
+              }
+              className={`flex h-full items-center gap-1.5 border-l border-line px-3 transition-colors hover:bg-surface ${
+                issues > 0 ? "text-danger" : "text-muted hover:text-fg"
+              }`}
+              title="Consistency: functional constraints swept against everything the graph can derive"
+            >
+              <span className={issues > 0 ? "text-danger" : "text-proof"}>
+                {issues > 0 ? "✕" : "✓"}
+              </span>
+              {issues > 0 ? `${issues} contradiction${issues === 1 ? "" : "s"}` : "consistent"}
+            </button>
           )}
           <button
             onClick={() => setWelcomed(false)}
@@ -333,12 +363,26 @@ export default function App() {
               width={canvasSize.w}
               height={canvasSize.h}
               theme={theme}
+              onNodeClick={(id) => setRightPane({ kind: "entity", id })}
+              onLinkClick={(link) =>
+                link.sourceDoc !== null && link.spanStart !== null && link.spanEnd !== null
+                  ? setRightPane({
+                      kind: "source",
+                      focus: {
+                        path: link.sourceDoc,
+                        start: link.spanStart,
+                        end: link.spanEnd,
+                      },
+                    })
+                  : setRightPane({ kind: "entity", id: link.source })
+              }
             />
           )}
           {graph && graph.nodes.length > 0 && (
             <div className="pointer-events-none absolute bottom-3 left-4 font-sans text-[11px] text-dim">
-              drag nodes · hover an edge for its fact · pick an answer to light
-              its proof · <span className="font-mono">/</span> to ask ·{" "}
+              click an entity for its facts · click an edge for its source ·
+              pick an answer to light its proof ·{" "}
+              <span className="font-mono">/</span> to ask ·{" "}
               <span className="font-mono">esc</span> closes panes
             </div>
           )}
@@ -363,6 +407,25 @@ export default function App() {
         {rightPane?.kind === "rules" && (
           <aside className="slide-in w-[30rem] shrink-0 overflow-hidden rounded-xl border border-hair shadow-float">
             <RulesPanel onClose={() => setRightPane(null)} />
+          </aside>
+        )}
+        {rightPane?.kind === "entity" && graph && (
+          <aside className="slide-in w-[28rem] shrink-0 overflow-hidden rounded-xl border border-hair shadow-float">
+            <EntityPanel
+              entity={rightPane.id}
+              graph={graph}
+              onOpenSource={(focus) => setRightPane({ kind: "source", focus })}
+              onNavigate={(id) => setRightPane({ kind: "entity", id })}
+              onClose={() => setRightPane(null)}
+            />
+          </aside>
+        )}
+        {rightPane?.kind === "check" && (
+          <aside className="slide-in w-[32rem] shrink-0 overflow-hidden rounded-xl border border-hair shadow-float">
+            <CheckPanel
+              onOpenSource={(focus) => setRightPane({ kind: "source", focus })}
+              onClose={() => setRightPane(null)}
+            />
           </aside>
         )}
       </div>

@@ -14,6 +14,7 @@ import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Store } from "./db.js";
 import { Chainer } from "./reason/chainer.js";
+import { sweep } from "./reason/consistency.js";
 import { parseGoal } from "./goal.js";
 
 const PORT = Number(process.env.MODUS_PORT ?? 4321);
@@ -34,7 +35,19 @@ function json(res: import("node:http").ServerResponse, status: number, body: unk
 
 function buildGraph(): {
   nodes: { id: string; degree: number }[];
-  links: { source: string; target: string; relation: string; factId: number; confidence: number }[];
+  links: {
+    source: string;
+    target: string;
+    relation: string;
+    factId: number;
+    confidence: number;
+    sourceDoc: string | null;
+    evidenceQuote: string | null;
+    spanStart: number | null;
+    spanEnd: number | null;
+    validFrom: string | null;
+    validTo: string | null;
+  }[];
 } {
   const degree = new Map<string, number>();
   const links = store.allFacts().map((f) => {
@@ -46,6 +59,12 @@ function buildGraph(): {
       relation: f.relation,
       factId: f.id,
       confidence: f.confidence,
+      sourceDoc: f.sourceDoc,
+      evidenceQuote: f.evidenceQuote,
+      spanStart: f.spanStart,
+      spanEnd: f.spanEnd,
+      validFrom: f.validFrom,
+      validTo: f.validTo,
     };
   });
   const nodes = [...degree.entries()].map(([id, d]) => ({ id, degree: d }));
@@ -81,6 +100,15 @@ const server = createServer((req, res) => {
         entities: [...entities].sort(),
         relations: [...relations].sort(),
         docs: [...new Set(store.allFacts().map((f) => f.sourceDoc).filter(Boolean))],
+      });
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/check") {
+      // Contradiction sweep over the declared functional constraints.
+      const contradictions = sweep(store);
+      return json(res, 200, {
+        constraints: store.constraints().length,
+        contradictions,
       });
     }
 
