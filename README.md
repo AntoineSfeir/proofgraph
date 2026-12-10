@@ -1,0 +1,73 @@
+# ProofGraph
+
+A reasoning system where **facts trace to sources** and **rules trace to the evidence that earned them**.
+
+ProofGraph answers multi-hop questions over your documents and proves every step. It never guesses: a question either comes back with a complete proof chain — bottoming out in verbatim quotes from your sources — or it comes back with "no proof found."
+
+## How it works
+
+1. **Extraction (LLM, constrained).** An LLM reads documents and fills in `(subject, relation, object)` triples against a fixed relation schema. It cannot invent relation types, and every triple must carry a verbatim supporting quote. Any triple whose quote can't be located in the source document is rejected — hallucinated evidence never enters the graph.
+2. **Storage (SQLite).** Facts with full provenance (source doc, character span, confidence, extractor), entities with an alias table, rules with lineage.
+3. **Reasoning (deterministic, frozen).** A backward-chaining inference engine proves queries against facts + Horn rules, producing proof trees with confidence propagated along every path. No LLM is involved at query time. This kernel never changes.
+4. **Evolution (planned).** Rules will be proposed by an LLM and by statistical rule mining, scored empirically against held-out questions, and kept or archived with full lineage — knowledge that improves under selection, while the reasoning kernel stays auditable.
+
+## Quick start
+
+```bash
+npm install
+npm test          # offline smoke test, no API needed
+```
+
+Try the reasoning engine on the bundled sample corpus (fictional music-scene documents):
+
+```bash
+# load the hand-written rules
+npx tsx src/cli.ts load-rules corpus/sample/rules.json
+
+# extract facts from the sample docs (needs Claude API credentials:
+# `ant auth login`, or set ANTHROPIC_API_KEY)
+npx tsx src/cli.ts ingest corpus/sample/domain.json corpus/sample/*.md
+
+# ask a multi-hop question
+npx tsx src/cli.ts ask "velvet_antenna based_in ?city"
+```
+
+A 3-hop answer looks like this:
+
+```
+Answer: ?city = new orleans  (confidence 0.57)
+  ✓ velvet antenna based_in new orleans  [0.57]  ← rule artist_scene_city
+    ✓ velvet antenna signed_to meridian audio group  [0.81]  ← rule roster_follows_acquisition
+      ✓ velvet antenna signed_to copper wire records  [0.90]  ← scene-report.md — "Velvet Antenna is signed to Copper Wire Records"
+      ✓ meridian audio group acquired copper wire records  [1.00]  ← scene-report.md — "Meridian Audio Group acquired Copper Wire Records in March"
+    ✓ meridian audio group based_in new orleans  [1.00]  ← scene-report.md — "Meridian Audio Group is based in New Orleans"
+```
+
+Every line is a claim, every leaf is a quote you can check.
+
+## CLI
+
+| Command | What it does |
+|---|---|
+| `ingest <domain.json> <doc> [...]` | Extract triples from documents, verify evidence quotes, store with provenance |
+| `load-rules <rules.json>` | Load or update inference rules |
+| `ask "<s> <r> <o>"` | Prove a goal; terms starting with `?` are variables |
+| `facts` | List stored facts with source spans |
+| `alias <name> <canonical>` | Merge two names for the same entity |
+| `stats` | Fact/rule counts |
+
+Database path defaults to `./proofgraph.db` (override with `PROOFGRAPH_DB`). Extraction model defaults to `claude-opus-5-5` (override with `PROOFGRAPH_MODEL`).
+
+## Design principles
+
+- **The kernel is boring on purpose.** The chainer has no heuristics and no network access. Given the same facts and rules it always produces the same proofs.
+- **The LLM proposes; the graph disposes.** Language models fill in schema-constrained tuples and (later) suggest rules. They never assert truth directly.
+- **"I don't know" is a feature.** No proof means no answer — not a confident guess.
+- **Confidence is honest.** Extraction confidence and rule confidence multiply along proof paths, so a shaky 3-hop answer *says* it's shaky.
+
+## Roadmap
+
+- [x] P0/P1 — extraction with span verification, provenance store, backward chainer with proof trees
+- [ ] P2 — React UI: graph explorer, proof-tree inspector with source highlighting
+- [ ] P3 — evolution loop: LLM-proposed rules scored against held-out eval questions, archive + lineage
+- [ ] P4 — local extraction lane (GLiNER), contradiction sweep, statistical rule mining

@@ -1,0 +1,42 @@
+[
+  {
+    "name": "roster_follows_acquisition",
+    "comment": "If a label was acquired, its roster effectively belongs to the acquirer.",
+    "head": { "subject": "?artist", "relation": "signed_to", "object": "?buyer" },
+    "body": [
+      { "subject": "?artist", "relation": "signed_to", "object": "?label" },
+      { "subject": "?buyer", "relation": "acquired", "object": "?label" }
+    ],
+    "confidence": 0.9
+  },
+  {
+    "name": "artist_scene_city",
+    "comment": "Heuristic: an artist's scene is the city their label is based in.",
+    "head": { "subject": "?artist", "relation": "based_in", "object": "?city" },
+    "body": [
+      { "subject": "?artist", "relation": "signed_to", "object": "?label" },
+      { "subject": "?label", "relation": "based_in", "object": "?city" }
+    ],
+    "confidence": 0.7
+  },
+  {
+    "name": "performed_in_city",
+    "comment": "Performing at a venue means performing in that venue's city.",
+    "head": { "subject": "?artist", "relation": "performed_in", "object": "?city" },
+    "body": [
+      { "subject": "?artist", "relation": "performs_at", "object": "?venue" },
+      { "subject": "?venue", "relation": "located_in", "object": "?city" }
+    ],
+    "confidence": 0.95
+  },
+  {
+    "name": "member_performed_in",
+    "comment": "A member of a group performed wherever the group performed.",
+    "head": { "subject": "?person", "relation": "performed_in", "object": "?city" },
+    "body": [
+      { "subject": "?person", "relation": "member_of", "object": "?group" },
+      { "subject": "?group", "relation": "performed_in", "object": "?city" }
+    ],
+    "confidence": 0.9
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "name": "indie-music",
+  "description": "an independent music scene: artists, labels, venues, and the cities they live in",
+  "relations": [
+    { "name": "signed_to", "description": "an artist or group is signed to a record label" },
+    { "name": "founded_by", "description": "a label or venue was founded by a person" },
+    { "name": "based_in", "description": "an organization or label is headquartered in a city" },
+    { "name": "performs_at", "description": "an artist or group performs or has a residency at a venue" },
+    { "name": "located_in", "description": "a venue is located in a city" },
+    { "name": "acquired", "description": "one label acquired another label" },
+    { "name": "member_of", "description": "a person is a member of a group or band" },
+    { "name": "manages", "description": "a person manages an artist or group" }
+  ]
+}
