@@ -14,6 +14,16 @@ export function fetchRules(): Promise<{ rules: Rule[] }> {
   return get<{ rules: Rule[] }>("/api/rules");
 }
 
+export interface Vocab {
+  entities: string[];
+  relations: string[];
+  docs: string[];
+}
+
+export function fetchVocab(): Promise<Vocab> {
+  return get<Vocab>("/api/vocab");
+}
+
 export function fetchLineage(): Promise<{ rules: Rule[]; events: LineageEvent[] }> {
   return get<{ rules: Rule[]; events: LineageEvent[] }>("/api/lineage");
 }

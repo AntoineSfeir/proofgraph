@@ -57,7 +57,7 @@ export default function SourceViewer({ focus, onClose }: Props) {
           </div>
         )}
         {text === null && !error && <div className="text-xs text-dim">loading…</div>}
-        {text !== null && (
+        {text !== null && focus.end > focus.start && (
           <pre className="mx-auto max-w-prose whitespace-pre-wrap font-serif text-[15px] leading-[1.75] text-fg/90">
             {text.slice(0, focus.start)}
             <mark
@@ -67,6 +67,12 @@ export default function SourceViewer({ focus, onClose }: Props) {
               {text.slice(focus.start, focus.end)}
             </mark>
             {text.slice(focus.end)}
+          </pre>
+        )}
+        {text !== null && focus.end <= focus.start && (
+          // Browse mode: whole document, nothing cited.
+          <pre className="mx-auto max-w-prose whitespace-pre-wrap font-serif text-[15px] leading-[1.75] text-fg/90">
+            {text}
           </pre>
         )}
       </div>

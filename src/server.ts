@@ -67,6 +67,23 @@ const server = createServer((req, res) => {
       return json(res, 200, { rules: store.allRules(), events: store.lineage() });
     }
 
+    if (req.method === "GET" && url.pathname === "/api/vocab") {
+      // Entities from facts; relations from facts plus what active rules can derive.
+      const entities = new Set<string>();
+      const relations = new Set<string>();
+      for (const f of store.allFacts()) {
+        entities.add(f.subject);
+        entities.add(f.object);
+        relations.add(f.relation);
+      }
+      for (const r of store.activeRules()) relations.add(r.head.relation);
+      return json(res, 200, {
+        entities: [...entities].sort(),
+        relations: [...relations].sort(),
+        docs: [...new Set(store.allFacts().map((f) => f.sourceDoc).filter(Boolean))],
+      });
+    }
+
     if (req.method === "GET" && url.pathname === "/api/doc") {
       const rel = url.searchParams.get("path") ?? "";
       const abs = resolve(REPO_ROOT, rel);
