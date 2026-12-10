@@ -20,6 +20,17 @@ function alpha(hex: string, a: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
 
+/** Linear blend of two hex colors. */
+function lerpColor(a: string, b: string, t: number): string {
+  const pa = parseInt(a.replace("#", ""), 16);
+  const pb = parseInt(b.replace("#", ""), 16);
+  const ch = (sa: number, sb: number) => Math.round(sa + (sb - sa) * t);
+  const r = ch((pa >> 16) & 255, (pb >> 16) & 255);
+  const g = ch((pa >> 8) & 255, (pb >> 8) & 255);
+  const bl = ch(pa & 255, pb & 255);
+  return `#${((r << 16) | (g << 8) | bl).toString(16).padStart(6, "0")}`;
+}
+
 /** Deterministic hash → [0,1), stable per string. Keeps the anatomy still. */
 function hash01(s: string): number {
   let h = 2166136261;
@@ -54,11 +65,68 @@ function endpoint(end: string | FGNode): FGNode | null {
 }
 
 /**
- * The knowledge graph drawn as tissue: every entity is a neuron — a glowing
- * soma with its own fixed set of dendrites — and every fact is an axon.
- * At rest the network murmurs (faint random synaptic pulses). Select an
- * answer and the proof path fires in deduction order, an action potential
- * hopping fact to fact, while everything off-path recedes.
+ * Grow one branching filament from (x,y) heading `ang`, wavering as it goes,
+ * budding child branches that bud twigs. All jitter is hash-seeded off `seed`,
+ * so the arbor is stable frame to frame while its root follows the layout.
+ * Returns nothing — strokes directly, widths tapering with depth.
+ */
+function growBranch(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  ang: number,
+  len: number,
+  depth: number,
+  seed: string,
+  width: number,
+): void {
+  const segs = 4;
+  let px = x;
+  let py = y;
+  let a = ang;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(px, py);
+  const pts: [number, number, number][] = [];
+  for (let i = 1; i <= segs; i++) {
+    a += (hash01(seed + "a" + i) - 0.5) * 0.9;
+    px += Math.cos(a) * (len / segs);
+    py += Math.sin(a) * (len / segs);
+    ctx.lineTo(px, py);
+    pts.push([px, py, a]);
+  }
+  ctx.stroke();
+  if (depth <= 0) return;
+  // Bud 2 children partway along, forking off at an angle.
+  for (let b = 0; b < 2; b++) {
+    const at = pts[Math.min(segs - 1, 1 + b)];
+    if (!at) continue;
+    const side = hash01(seed + "s" + b) > 0.5 ? 1 : -1;
+    const childAng = at[2] + side * (0.55 + hash01(seed + "c" + b) * 0.7);
+    growBranch(
+      ctx,
+      at[0],
+      at[1],
+      childAng,
+      len * (0.45 + hash01(seed + "l" + b) * 0.2),
+      depth - 1,
+      seed + "b" + b,
+      Math.max(0.3, width * 0.6),
+    );
+  }
+}
+
+/**
+ * The knowledge graph drawn the way connectome renders are drawn: tiny somas,
+ * and all the ink in fine interpenetrating arbors. Each entity grows branching
+ * filaments TOWARD its actual neighbors, so where two entities are connected
+ * by a fact their dendrites tangle mid-edge — the structure you see is the
+ * structure the reasoner walks. Two alternating inks give the interleaved
+ * two-tone look of real connectome imagery. At rest the tissue murmurs with
+ * faint synaptic noise; selecting an answer glides the camera to frame the
+ * proof's subgraph (focus + context, never losing the whole) and an action
+ * potential then fires along the chain in deduction order, over and over,
+ * while everything off-path recedes.
  */
 export default function GraphView({ graph, highlight, width, height, theme }: Props) {
   const fgRef = useRef<ForceGraphMethods<FGNode, FGLink> | undefined>(undefined);
@@ -66,6 +134,10 @@ export default function GraphView({ graph, highlight, width, height, theme }: Pr
   // The canvas can't use CSS variables; read the theme's live values once per switch.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const c = useMemo(() => themeColors(), [theme]);
+  const isDark = theme !== "porcelain";
+  // Two idle inks, hash-assigned per entity: the connectome two-tone.
+  const inkA = useMemo(() => lerpColor(c.dim, c.focus, 0.35), [c]);
+  const inkB = useMemo(() => lerpColor(c.dim, c.select, 0.3), [c]);
 
   // react-force-graph mutates its data; hand it a copy keyed to the payload.
   const data = useMemo(
@@ -76,14 +148,35 @@ export default function GraphView({ graph, highlight, width, height, theme }: Pr
     [graph],
   );
 
+  // id → live node object (the library writes x/y into these).
+  const nodesById = useMemo(() => {
+    const m = new Map<string, FGNode>();
+    for (const n of data.nodes) m.set(n.id, n);
+    return m;
+  }, [data]);
+
+  // id → neighbor ids (deduped), for growing dendrites toward real connections.
+  const neighbors = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const l of data.links) {
+      const s = endpointId(l.source);
+      const t = endpointId(l.target);
+      if (!m.has(s)) m.set(s, []);
+      if (!m.has(t)) m.set(t, []);
+      if (!m.get(s)!.includes(t)) m.get(s)!.push(t);
+      if (!m.get(t)!.includes(s)) m.get(t)!.push(s);
+    }
+    return m;
+  }, [data]);
+
   useEffect(() => {
-    const t = setTimeout(() => fgRef.current?.zoomToFit(400, 130), 500);
+    const t = setTimeout(() => fgRef.current?.zoomToFit(400, 120), 500);
     return () => clearTimeout(t);
   }, [data]);
 
   // Re-center when the canvas is resized (a side pane opened or closed).
   useEffect(() => {
-    const t = setTimeout(() => fgRef.current?.zoomToFit(300, 130), 250);
+    const t = setTimeout(() => fgRef.current?.zoomToFit(300, 120), 250);
     return () => clearTimeout(t);
   }, [width, height]);
 
@@ -103,8 +196,35 @@ export default function GraphView({ graph, highlight, width, height, theme }: Pr
     return () => clearInterval(id);
   }, [active, data]);
 
-  // The thought: fire the proof's facts in deduction order, then let it
-  // echo — a fresh action potential sweeps the chain every few seconds.
+  // Focus + context: one gentle glide to frame the proof's subgraph, keeping
+  // the rest of the tissue visible around it. (Per-hop camera chasing is
+  // deliberately avoided — it disorients.)
+  useEffect(() => {
+    const fg = fgRef.current;
+    if (!fg) return;
+    if (!active || !highlight) {
+      fg.zoomToFit(600, 120);
+      return;
+    }
+    const t = setTimeout(() => {
+      const pts = [...highlight.entities]
+        .map((id) => nodesById.get(id))
+        .filter((n): n is FGNode => n !== undefined && n.x !== undefined);
+      if (pts.length === 0) return;
+      const xs = pts.map((n) => n.x ?? 0);
+      const ys = pts.map((n) => n.y ?? 0);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+      const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      const spanX = Math.max(...xs) - Math.min(...xs) + 160;
+      const spanY = Math.max(...ys) - Math.min(...ys) + 160;
+      const k = Math.min(width / spanX, height / spanY, 3.2);
+      fg.centerAt(cx, cy, 700);
+      fg.zoom(k, 700);
+    }, 150);
+    return () => clearTimeout(t);
+  }, [active, highlight, nodesById, width, height]);
+
+  // The thought: fire the proof's facts in deduction order, then let it echo.
   useEffect(() => {
     if (!active || !highlight) return;
     const chain = highlight.order
@@ -113,19 +233,16 @@ export default function GraphView({ graph, highlight, width, height, theme }: Pr
     if (chain.length === 0) return;
 
     const timers: ReturnType<typeof setTimeout>[] = [];
-    let sweep: ReturnType<typeof setInterval> | null = null;
-
     const fire = () => {
       chain.forEach((link, i) => {
         timers.push(setTimeout(() => fgRef.current?.emitParticle(link), i * 300));
       });
     };
     fire();
-    sweep = setInterval(fire, Math.max(2600, chain.length * 300 + 1600));
-
+    const sweep = setInterval(fire, Math.max(2600, chain.length * 300 + 1600));
     return () => {
       timers.forEach(clearTimeout);
-      if (sweep) clearInterval(sweep);
+      clearInterval(sweep);
     };
   }, [active, highlight, data]);
 
@@ -137,21 +254,20 @@ export default function GraphView({ graph, highlight, width, height, theme }: Pr
       graphData={data}
       backgroundColor="rgba(0,0,0,0)"
       enableNodeDrag={true}
-      linkCurvature={(l) => 0.08 + hash01(`${l.factId}`) * 0.18}
-      linkColor={(l) => (litFact(l) ? alpha(c.proof, 0.9) : alpha(c.dim, active ? 0.25 : 0.45))}
-      linkWidth={(l) => (litFact(l) ? 1.8 : 1)}
-      linkDirectionalArrowLength={(l) => (litFact(l) ? 5 : 3.5)}
-      linkDirectionalArrowRelPos={0.92}
+      linkCurvature={0}
+      linkColor={() => "rgba(0,0,0,0)"}
+      linkWidth={0.1}
+      linkDirectionalArrowLength={0}
       linkDirectionalParticles={(l) => (litFact(l) ? 1 : 0)}
-      linkDirectionalParticleWidth={(l) => (litFact(l) ? 3 : 2)}
+      linkDirectionalParticleWidth={(l) => (litFact(l) ? 3.2 : 2)}
       linkDirectionalParticleSpeed={0.0085}
-      linkDirectionalParticleColor={(l) => (litFact(l) ? c.proof : alpha(c.muted, 0.7))}
+      linkDirectionalParticleColor={(l) => (litFact(l) ? c.proof : alpha(c.muted, 0.6))}
       linkLabel={(l) =>
         `${endpointId(l.source)} — ${l.relation} → ${endpointId(l.target)}  (${l.confidence.toFixed(2)})`
       }
       linkCanvasObjectMode={() => "after"}
       linkCanvasObject={(link, ctx, globalScale) => {
-        // Relation names ride the firing axons.
+        // Relation names ride the firing connections.
         if (!litFact(link)) return;
         const a = endpoint(link.source);
         const b = endpoint(link.target);
@@ -164,9 +280,9 @@ export default function GraphView({ graph, highlight, width, height, theme }: Pr
         ctx.textBaseline = "middle";
         const label = link.relation;
         const w = ctx.measureText(label).width;
-        ctx.fillStyle = alpha(c.bg, 0.85);
-        ctx.fillRect(mx - w / 2 - 3 / globalScale, my - fontSize * 0.75, w + 6 / globalScale, fontSize * 1.5);
-        ctx.fillStyle = c.proof;
+        ctx.fillStyle = alpha(c.bg, 0.92);
+        ctx.fillRect(mx - w / 2 - 4 / globalScale, my - fontSize * 0.85, w + 8 / globalScale, fontSize * 1.7);
+        ctx.fillStyle = c.fg;
         ctx.fillText(label, mx, my);
       }}
       nodeLabel={(n) => `${n.id} — ${n.degree} fact${n.degree === 1 ? "" : "s"}`}
@@ -174,71 +290,84 @@ export default function GraphView({ graph, highlight, width, height, theme }: Pr
         const lit = litNode(node.id);
         const faded = active && !lit;
         const isEvent = node.id.startsWith("show:") || node.id.startsWith("event:");
-        const r = Math.min(3.5 + node.degree * 0.9, 8);
         const x = node.x ?? 0;
         const y = node.y ?? 0;
         const seed = hash01(node.id);
-        const ink = lit ? c.proof : c.dim;
+        const r = Math.min(2.2 + node.degree * 0.45, 4.5);
+        const idleInk = seed > 0.5 ? inkA : inkB;
+        const ink = lit ? c.proof : idleInk;
 
         ctx.save();
-        if (faded) ctx.globalAlpha = 0.25;
-
-        // Dendrites: a fixed arbor per neuron, rooted under the soma.
-        const arms = 5 + Math.round(seed * 2);
+        if (isDark) ctx.globalCompositeOperation = "lighter";
+        const arborAlpha = lit ? 0.5 : faded ? 0.07 : 0.26;
+        ctx.strokeStyle = alpha(ink, arborAlpha);
         ctx.lineCap = "round";
-        ctx.lineWidth = 0.55;
-        ctx.strokeStyle = alpha(ink, lit ? 0.4 : 0.3);
-        for (let i = 0; i < arms; i++) {
-          const ang = seed * Math.PI * 2 + (i * Math.PI * 2) / arms + hash01(node.id + i) * 0.5;
-          const len = r * (1.6 + hash01(node.id + "L" + i) * 1.0);
-          const bend = (hash01(node.id + "B" + i) - 0.5) * r;
-          ctx.beginPath();
-          ctx.moveTo(x + Math.cos(ang) * r * 0.5, y + Math.sin(ang) * r * 0.5);
-          ctx.quadraticCurveTo(
-            x + Math.cos(ang) * (r + len * 0.5) + Math.sin(ang) * bend * 0.4,
-            y + Math.sin(ang) * (r + len * 0.5) - Math.cos(ang) * bend * 0.4,
-            x + Math.cos(ang) * (r + len),
-            y + Math.sin(ang) * (r + len),
+
+        // Dendrites reach toward the entity's REAL neighbors, so connected
+        // arbors interpenetrate mid-edge: the tangle is the data.
+        const nbrs = neighbors.get(node.id) ?? [];
+        for (const nid of nbrs) {
+          const other = nodesById.get(nid);
+          if (!other || other.x === undefined) continue;
+          const dx = (other.x ?? 0) - x;
+          const dy = (other.y ?? 0) - y;
+          const dist = Math.hypot(dx, dy);
+          const ang = Math.atan2(dy, dx);
+          growBranch(
+            ctx,
+            x + Math.cos(ang) * r,
+            y + Math.sin(ang) * r,
+            ang,
+            dist * 0.58,
+            2,
+            node.id + "→" + nid,
+            0.75,
           );
-          ctx.stroke();
+        }
+        // A few free processes so sparse nodes still look alive.
+        const free = nbrs.length < 3 ? 3 : 1;
+        for (let i = 0; i < free; i++) {
+          const ang = seed * Math.PI * 2 + (i * Math.PI * 2) / (free + 1) + 0.9;
+          growBranch(ctx, x, y, ang, 26 + hash01(node.id + "f" + i) * 18, 1, node.id + "F" + i, 0.6);
         }
 
-        // Halo: the neuron's field, breathing slightly while it fires.
+        // Soma: small, bright, breathing faintly while it fires.
+        if (faded) ctx.globalAlpha = 0.25;
         const pulse = lit ? 1 + 0.12 * Math.sin(performance.now() / 320 + seed * 7) : 1;
-        const haloR = r * (lit ? 3 : 2.1) * pulse;
-        const halo = ctx.createRadialGradient(x, y, r * 0.3, x, y, haloR);
-        halo.addColorStop(0, alpha(ink, lit ? 0.5 : 0.22));
+        const haloR = r * (lit ? 4 : 2.6) * pulse;
+        const halo = ctx.createRadialGradient(x, y, r * 0.2, x, y, haloR);
+        halo.addColorStop(0, alpha(ink, lit ? 0.55 : 0.3));
         halo.addColorStop(1, alpha(ink, 0));
         ctx.beginPath();
         ctx.arc(x, y, haloR, 0, 2 * Math.PI);
         ctx.fillStyle = halo;
         ctx.fill();
 
-        // Soma: bright nucleus inside a soft membrane.
         ctx.beginPath();
         if (isEvent) {
           // Events are diamonds: happenings, not things.
-          ctx.moveTo(x, y - r);
-          ctx.lineTo(x + r, y);
-          ctx.lineTo(x, y + r);
-          ctx.lineTo(x - r, y);
+          ctx.moveTo(x, y - r * 1.4);
+          ctx.lineTo(x + r * 1.4, y);
+          ctx.lineTo(x, y + r * 1.4);
+          ctx.lineTo(x - r * 1.4, y);
           ctx.closePath();
         } else {
           ctx.arc(x, y, r, 0, 2 * Math.PI);
         }
-        const body = ctx.createRadialGradient(x, y, 0, x, y, r);
-        body.addColorStop(0, alpha(ink, 1));
-        body.addColorStop(0.55, alpha(ink, 0.85));
-        body.addColorStop(1, alpha(ink, 0.3));
+        const body = ctx.createRadialGradient(x - r * 0.25, y - r * 0.25, 0, x, y, r * (isEvent ? 1.4 : 1));
+        body.addColorStop(0, alpha(lerpColor(ink, "#ffffff", isDark ? 0.45 : 0.2), 1));
+        body.addColorStop(1, alpha(ink, lit ? 0.95 : 0.8));
         ctx.fillStyle = body;
         ctx.fill();
 
+        // Labels composite normally so they stay crisp.
+        ctx.globalCompositeOperation = "source-over";
         const fontSize = 11 / globalScale;
         ctx.font = `${lit ? 600 : 400} ${fontSize}px "JetBrains Mono Variable", ui-monospace, monospace`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
-        ctx.fillStyle = lit ? c.fg : faded ? c.dim : c.muted;
-        ctx.fillText(node.id, x, y + r * 2.1 + 3 / globalScale);
+        ctx.fillStyle = lit ? c.fg : faded ? alpha(c.dim, 0.55) : c.muted;
+        ctx.fillText(node.id, x, y + r + 8 / globalScale);
         ctx.restore();
       }}
       nodePointerAreaPaint={(node, color, ctx) => {
