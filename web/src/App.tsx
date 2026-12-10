@@ -5,27 +5,17 @@ import type { Answer, DocFocus, GraphPayload } from "./types";
 import AskPanel from "./components/AskPanel";
 import GraphView from "./components/GraphView";
 import ProofTree from "./components/ProofTree";
+import RulesPanel from "./components/RulesPanel";
 import SourceViewer from "./components/SourceViewer";
 
-function Logo() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden className="shrink-0">
-      <line x1="5" y1="17" x2="11" y2="5" stroke="#334155" strokeWidth="1.5" />
-      <line x1="11" y1="5" x2="17" y2="17" stroke="#334155" strokeWidth="1.5" />
-      <line x1="5" y1="17" x2="17" y2="17" stroke="#10b981" strokeWidth="1.5" />
-      <circle cx="11" cy="5" r="3" fill="#0ea5e9" />
-      <circle cx="5" cy="17" r="3" fill="#10b981" />
-      <circle cx="17" cy="17" r="3" fill="#10b981" />
-    </svg>
-  );
-}
+type RightPane = { kind: "source"; focus: DocFocus } | { kind: "rules" } | null;
 
 export default function App() {
   const [graph, setGraph] = useState<GraphPayload | null>(null);
   const [graphError, setGraphError] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [selected, setSelected] = useState<Answer | null>(null);
-  const [docFocus, setDocFocus] = useState<DocFocus | null>(null);
+  const [rightPane, setRightPane] = useState<RightPane>(null);
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const [canvasSize, setCanvasSize] = useState({ w: 800, h: 600 });
@@ -46,46 +36,62 @@ export default function App() {
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [docFocus]); // re-measure when the source pane opens/closes
+  }, [rightPane]); // re-measure when a side pane opens/closes
 
   const highlight: ProofHighlight | null = useMemo(
     () => (selected ? collectHighlight(selected.proof) : null),
     [selected],
   );
 
+  const docFocus = rightPane?.kind === "source" ? rightPane.focus : null;
+
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-3 border-b border-edge bg-panel/60 px-4 py-2.5 backdrop-blur">
-        <Logo />
-        <h1 className="text-[15px] font-semibold tracking-tight text-slate-100">
-          ProofGraph
-        </h1>
-        <span className="hidden text-xs text-slate-500 sm:inline">
-          facts trace to sources · rules trace to evidence
-        </span>
+      <header className="flex h-10 items-center gap-3 border-b border-line bg-raised px-4">
+        <div className="flex items-baseline gap-2">
+          <span className="font-semibold text-proof">❯</span>
+          <h1 className="text-[13px] font-semibold tracking-tight text-fg">
+            proofgraph
+          </h1>
+          <span className="hidden text-[11px] text-dim lg:inline">
+            facts trace to sources · rules trace to evidence
+          </span>
+        </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex h-full items-center text-[11px]">
           {selected && (
-            <div className="flex items-center gap-3 rounded-full border border-edge bg-surface px-3 py-1 text-[11px] text-slate-400">
+            <div className="hidden h-full items-center gap-3 border-l border-line px-3 text-muted sm:flex">
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-proof" /> proof path
+                <span className="h-1.5 w-1.5 rounded-full bg-proof" /> proof path
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-select" /> cited passage
+                <span className="h-1.5 w-1.5 rounded-full bg-select" /> cited passage
               </span>
             </div>
           )}
           {graph && (
-            <div className="rounded-full border border-edge bg-surface px-3 py-1 text-[11px] tabular-nums text-slate-400">
+            <div className="flex h-full items-center border-l border-line px-3 tabular-nums text-muted">
               {graph.nodes.length} entities · {graph.links.length} facts
             </div>
           )}
+          <button
+            onClick={() =>
+              setRightPane(rightPane?.kind === "rules" ? null : { kind: "rules" })
+            }
+            className={`flex h-full items-center border-l border-line px-3 transition-colors ${
+              rightPane?.kind === "rules"
+                ? "bg-surface text-fg"
+                : "text-muted hover:bg-surface hover:text-fg"
+            }`}
+          >
+            rulebook
+          </button>
         </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
         {/* Left: ask + answers + proof tree */}
-        <aside className="flex w-[25rem] shrink-0 flex-col border-r border-edge bg-panel/40">
+        <aside className="flex w-[25rem] shrink-0 flex-col border-r border-line bg-surface">
           <div className="min-h-0 flex-1">
             <AskPanel
               answers={answers}
@@ -93,24 +99,24 @@ export default function App() {
               onAnswers={setAnswers}
               onSelect={(a) => {
                 setSelected(a);
-                setDocFocus(null);
+                setRightPane((p) => (p?.kind === "source" ? null : p));
               }}
             />
           </div>
           {selected && (
-            <div className="fade-up max-h-[48%] overflow-y-auto border-t border-edge p-3">
+            <div className="fade-up max-h-[48%] overflow-y-auto border-t border-line p-3">
               <div className="mb-2 flex items-center gap-2">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-                  Proof
+                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-dim">
+                  proof
                 </span>
-                <span className="h-px flex-1 bg-edge" />
-                <span className="text-[10px] text-slate-500">
+                <span className="h-px flex-1 bg-line" />
+                <span className="text-[10px] text-dim">
                   click a quote to open its source
                 </span>
               </div>
               <ProofTree
                 node={selected.proof}
-                onOpenSource={setDocFocus}
+                onOpenSource={(focus) => setRightPane({ kind: "source", focus })}
                 activeSource={docFocus}
               />
             </div>
@@ -118,25 +124,25 @@ export default function App() {
         </aside>
 
         {/* Center: graph canvas */}
-        <main ref={canvasRef} className="dot-grid relative min-w-0 flex-1">
+        <main ref={canvasRef} className="dot-grid relative min-w-0 flex-1 bg-bg">
           {graphError && (
             <div className="absolute inset-0 flex items-center justify-center p-8">
-              <div className="max-w-sm rounded-lg border border-edge bg-panel p-5 text-center text-sm text-slate-400">
-                Couldn’t reach the API ({graphError}). Start it with{" "}
-                <code className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-300">
-                  npm run server
-                </code>{" "}
-                in the repo root.
+              <div className="max-w-sm border border-line bg-surface p-5 text-center text-xs leading-relaxed text-muted">
+                couldn’t reach the api ({graphError})
+                <br />
+                <span className="text-dim">start it with</span>{" "}
+                <span className="text-fg">npm run server</span>{" "}
+                <span className="text-dim">in the repo root</span>
               </div>
             </div>
           )}
           {graph && graph.nodes.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center p-8">
-              <div className="max-w-sm rounded-lg border border-edge bg-panel p-5 text-center text-sm text-slate-400">
-                The graph is empty. Seed it:{" "}
-                <code className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-300">
-                  npx tsx src/cli.ts seed-demo
-                </code>
+              <div className="max-w-sm border border-line bg-surface p-5 text-center text-xs leading-relaxed text-muted">
+                the graph is empty
+                <br />
+                <span className="text-dim">seed it:</span>{" "}
+                <span className="text-fg">npx tsx src/cli.ts seed-demo</span>
               </div>
             </div>
           )}
@@ -150,10 +156,15 @@ export default function App() {
           )}
         </main>
 
-        {/* Right: source viewer, opens on citation click */}
-        {docFocus && (
+        {/* Right: source viewer or rulebook */}
+        {rightPane?.kind === "source" && (
           <aside className="slide-in w-[34rem] shrink-0">
-            <SourceViewer focus={docFocus} onClose={() => setDocFocus(null)} />
+            <SourceViewer focus={rightPane.focus} onClose={() => setRightPane(null)} />
+          </aside>
+        )}
+        {rightPane?.kind === "rules" && (
+          <aside className="slide-in w-[30rem] shrink-0">
+            <RulesPanel onClose={() => setRightPane(null)} />
           </aside>
         )}
       </div>

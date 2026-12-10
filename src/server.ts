@@ -63,6 +63,10 @@ const server = createServer((req, res) => {
       return json(res, 200, { rules: store.activeRules() });
     }
 
+    if (req.method === "GET" && url.pathname === "/api/lineage") {
+      return json(res, 200, { rules: store.allRules(), events: store.lineage() });
+    }
+
     if (req.method === "GET" && url.pathname === "/api/doc") {
       const rel = url.searchParams.get("path") ?? "";
       const abs = resolve(REPO_ROOT, rel);

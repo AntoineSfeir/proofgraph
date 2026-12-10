@@ -1,4 +1,4 @@
-import type { Answer, GraphPayload, Rule } from "./types";
+import type { Answer, GraphPayload, LineageEvent, Rule } from "./types";
 
 async function get<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -12,6 +12,10 @@ export function fetchGraph(): Promise<GraphPayload> {
 
 export function fetchRules(): Promise<{ rules: Rule[] }> {
   return get<{ rules: Rule[] }>("/api/rules");
+}
+
+export function fetchLineage(): Promise<{ rules: Rule[]; events: LineageEvent[] }> {
+  return get<{ rules: Rule[]; events: LineageEvent[] }>("/api/lineage");
 }
 
 export function fetchDoc(path: string): Promise<{ path: string; text: string }> {

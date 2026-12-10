@@ -62,6 +62,15 @@ export interface GraphPayload {
   links: GraphLink[];
 }
 
+export interface LineageEvent {
+  ruleId: number;
+  ruleName: string;
+  parentId: number | null;
+  event: string;
+  detail: unknown;
+  createdAt: string;
+}
+
 /** What the SourceViewer shows: a doc plus the span to highlight. */
 export interface DocFocus {
   path: string;

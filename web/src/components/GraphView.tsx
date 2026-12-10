@@ -10,13 +10,13 @@ interface Props {
   height: number;
 }
 
-const NODE_DIM = "#64748b";
+const NODE_DIM = "#566070";
 const NODE_LIT = "#10b981";
-const NODE_RING = "#0f172a";
-const LINK_DIM = "#334155";
+const NODE_RING = "#0c0e12";
+const LINK_DIM = "#242c3a";
 const LINK_LIT = "#10b981";
-const TEXT = "#cbd5e1";
-const TEXT_FADED = "#475569";
+const TEXT = "#aeb7c7";
+const TEXT_FADED = "#454e5e";
 const LABEL_LIT = "#6ee7b7";
 
 interface FGNode {
@@ -104,7 +104,7 @@ export default function GraphView({ graph, highlight, width, height }: Props) {
         ctx.textBaseline = "middle";
         const label = link.relation;
         const w = ctx.measureText(label).width;
-        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.fillStyle = "rgba(12, 14, 18, 0.85)";
         ctx.fillRect(mx - w / 2 - 3 / globalScale, my - fontSize * 0.75, w + 6 / globalScale, fontSize * 1.5);
         ctx.fillStyle = LABEL_LIT;
         ctx.fillText(label, mx, my);
@@ -134,7 +134,7 @@ export default function GraphView({ graph, highlight, width, height }: Props) {
         ctx.stroke();
 
         const fontSize = 11 / globalScale;
-        ctx.font = `${lit ? 600 : 400} ${fontSize}px ui-sans-serif, system-ui`;
+        ctx.font = `${lit ? 600 : 400} ${fontSize}px "JetBrains Mono Variable", ui-monospace, monospace`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         ctx.fillStyle = lit ? TEXT : faded ? TEXT_FADED : TEXT;
