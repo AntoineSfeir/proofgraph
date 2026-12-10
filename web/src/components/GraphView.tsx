@@ -20,6 +20,16 @@ function alpha(hex: string, a: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
 
+/** Deterministic hash → [0,1), stable per string. Keeps the anatomy still. */
+function hash01(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 10000) / 10000;
+}
+
 interface FGNode {
   id: string;
   degree: number;
@@ -44,9 +54,11 @@ function endpoint(end: string | FGNode): FGNode | null {
 }
 
 /**
- * Force-directed knowledge-graph explorer.
- * With a proof selected: its edges run animated particles, its nodes glow,
- * relation names appear on the proof edges, and everything else recedes.
+ * The knowledge graph drawn as tissue: every entity is a neuron — a glowing
+ * soma with its own fixed set of dendrites — and every fact is an axon.
+ * At rest the network murmurs (faint random synaptic pulses). Select an
+ * answer and the proof path fires in deduction order, an action potential
+ * hopping fact to fact, while everything off-path recedes.
  */
 export default function GraphView({ graph, highlight, width, height, theme }: Props) {
   const fgRef = useRef<ForceGraphMethods<FGNode, FGLink> | undefined>(undefined);
@@ -65,19 +77,57 @@ export default function GraphView({ graph, highlight, width, height, theme }: Pr
   );
 
   useEffect(() => {
-    const t = setTimeout(() => fgRef.current?.zoomToFit(400, 100), 500);
+    const t = setTimeout(() => fgRef.current?.zoomToFit(400, 130), 500);
     return () => clearTimeout(t);
   }, [data]);
 
   // Re-center when the canvas is resized (a side pane opened or closed).
   useEffect(() => {
-    const t = setTimeout(() => fgRef.current?.zoomToFit(300, 100), 250);
+    const t = setTimeout(() => fgRef.current?.zoomToFit(300, 130), 250);
     return () => clearTimeout(t);
   }, [width, height]);
 
   const active = highlight !== null && highlight.factIds.size > 0;
   const litFact = (l: FGLink) => active && highlight.factIds.has(l.factId);
   const litNode = (id: string) => active && highlight.entities.has(id);
+
+  // Resting activity: faint synaptic pulses wander the network while idle.
+  useEffect(() => {
+    if (active) return;
+    const id = setInterval(() => {
+      const links = data.links;
+      if (links.length === 0) return;
+      const l = links[Math.floor(Math.random() * links.length)];
+      if (l) fgRef.current?.emitParticle(l);
+    }, 700);
+    return () => clearInterval(id);
+  }, [active, data]);
+
+  // The thought: fire the proof's facts in deduction order, then let it
+  // echo — a fresh action potential sweeps the chain every few seconds.
+  useEffect(() => {
+    if (!active || !highlight) return;
+    const chain = highlight.order
+      .map((factId) => data.links.find((l) => l.factId === factId))
+      .filter((l): l is FGLink => l !== undefined);
+    if (chain.length === 0) return;
+
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    let sweep: ReturnType<typeof setInterval> | null = null;
+
+    const fire = () => {
+      chain.forEach((link, i) => {
+        timers.push(setTimeout(() => fgRef.current?.emitParticle(link), i * 300));
+      });
+    };
+    fire();
+    sweep = setInterval(fire, Math.max(2600, chain.length * 300 + 1600));
+
+    return () => {
+      timers.forEach(clearTimeout);
+      if (sweep) clearInterval(sweep);
+    };
+  }, [active, highlight, data]);
 
   return (
     <ForceGraph2D<FGNode, FGLink>
@@ -87,22 +137,21 @@ export default function GraphView({ graph, highlight, width, height, theme }: Pr
       graphData={data}
       backgroundColor="rgba(0,0,0,0)"
       enableNodeDrag={true}
-      linkCurvature={0.12}
-      linkColor={(l) => (litFact(l) ? c.proof : c.line)}
-      linkWidth={(l) => (litFact(l) ? 2 : 1)}
-      linkLineDash={(l) => (active && !litFact(l) ? [2, 3] : null)}
+      linkCurvature={(l) => 0.08 + hash01(`${l.factId}`) * 0.18}
+      linkColor={(l) => (litFact(l) ? alpha(c.proof, 0.9) : alpha(c.dim, active ? 0.25 : 0.45))}
+      linkWidth={(l) => (litFact(l) ? 1.8 : 1)}
       linkDirectionalArrowLength={(l) => (litFact(l) ? 5 : 3.5)}
       linkDirectionalArrowRelPos={0.92}
-      linkDirectionalParticles={(l) => (litFact(l) ? 2 : 0)}
-      linkDirectionalParticleWidth={2.6}
-      linkDirectionalParticleSpeed={0.0065}
-      linkDirectionalParticleColor={() => c.proof}
+      linkDirectionalParticles={(l) => (litFact(l) ? 1 : 0)}
+      linkDirectionalParticleWidth={(l) => (litFact(l) ? 3 : 2)}
+      linkDirectionalParticleSpeed={0.0085}
+      linkDirectionalParticleColor={(l) => (litFact(l) ? c.proof : alpha(c.muted, 0.7))}
       linkLabel={(l) =>
         `${endpointId(l.source)} — ${l.relation} → ${endpointId(l.target)}  (${l.confidence.toFixed(2)})`
       }
       linkCanvasObjectMode={() => "after"}
       linkCanvasObject={(link, ctx, globalScale) => {
-        // Relation names ride the proof edges.
+        // Relation names ride the firing axons.
         if (!litFact(link)) return;
         const a = endpoint(link.source);
         const b = endpoint(link.target);
@@ -126,42 +175,70 @@ export default function GraphView({ graph, highlight, width, height, theme }: Pr
         const faded = active && !lit;
         const isEvent = node.id.startsWith("show:") || node.id.startsWith("event:");
         const r = Math.min(3.5 + node.degree * 0.9, 8);
+        const x = node.x ?? 0;
+        const y = node.y ?? 0;
+        const seed = hash01(node.id);
+        const ink = lit ? c.proof : c.dim;
 
         ctx.save();
-        if (faded) ctx.globalAlpha = 0.4;
+        if (faded) ctx.globalAlpha = 0.25;
 
-        if (lit) {
-          ctx.shadowColor = c.proof;
-          ctx.shadowBlur = 14;
+        // Dendrites: a fixed arbor per neuron, rooted under the soma.
+        const arms = 5 + Math.round(seed * 2);
+        ctx.lineCap = "round";
+        ctx.lineWidth = 0.55;
+        ctx.strokeStyle = alpha(ink, lit ? 0.4 : 0.3);
+        for (let i = 0; i < arms; i++) {
+          const ang = seed * Math.PI * 2 + (i * Math.PI * 2) / arms + hash01(node.id + i) * 0.5;
+          const len = r * (1.6 + hash01(node.id + "L" + i) * 1.0);
+          const bend = (hash01(node.id + "B" + i) - 0.5) * r;
+          ctx.beginPath();
+          ctx.moveTo(x + Math.cos(ang) * r * 0.5, y + Math.sin(ang) * r * 0.5);
+          ctx.quadraticCurveTo(
+            x + Math.cos(ang) * (r + len * 0.5) + Math.sin(ang) * bend * 0.4,
+            y + Math.sin(ang) * (r + len * 0.5) - Math.cos(ang) * bend * 0.4,
+            x + Math.cos(ang) * (r + len),
+            y + Math.sin(ang) * (r + len),
+          );
+          ctx.stroke();
         }
+
+        // Halo: the neuron's field, breathing slightly while it fires.
+        const pulse = lit ? 1 + 0.12 * Math.sin(performance.now() / 320 + seed * 7) : 1;
+        const haloR = r * (lit ? 3 : 2.1) * pulse;
+        const halo = ctx.createRadialGradient(x, y, r * 0.3, x, y, haloR);
+        halo.addColorStop(0, alpha(ink, lit ? 0.5 : 0.22));
+        halo.addColorStop(1, alpha(ink, 0));
+        ctx.beginPath();
+        ctx.arc(x, y, haloR, 0, 2 * Math.PI);
+        ctx.fillStyle = halo;
+        ctx.fill();
+
+        // Soma: bright nucleus inside a soft membrane.
         ctx.beginPath();
         if (isEvent) {
           // Events are diamonds: happenings, not things.
-          const x = node.x ?? 0;
-          const y = node.y ?? 0;
           ctx.moveTo(x, y - r);
           ctx.lineTo(x + r, y);
           ctx.lineTo(x, y + r);
           ctx.lineTo(x - r, y);
           ctx.closePath();
         } else {
-          ctx.arc(node.x ?? 0, node.y ?? 0, r, 0, 2 * Math.PI);
+          ctx.arc(x, y, r, 0, 2 * Math.PI);
         }
-        ctx.fillStyle = lit ? c.proof : c.dim;
+        const body = ctx.createRadialGradient(x, y, 0, x, y, r);
+        body.addColorStop(0, alpha(ink, 1));
+        body.addColorStop(0.55, alpha(ink, 0.85));
+        body.addColorStop(1, alpha(ink, 0.3));
+        ctx.fillStyle = body;
         ctx.fill();
-        ctx.shadowBlur = 0;
-
-        // 2px surface ring so overlapping marks stay separable.
-        ctx.lineWidth = 2 / globalScale;
-        ctx.strokeStyle = c.bg;
-        ctx.stroke();
 
         const fontSize = 11 / globalScale;
         ctx.font = `${lit ? 600 : 400} ${fontSize}px "JetBrains Mono Variable", ui-monospace, monospace`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         ctx.fillStyle = lit ? c.fg : faded ? c.dim : c.muted;
-        ctx.fillText(node.id, node.x ?? 0, (node.y ?? 0) + r + 3 / globalScale);
+        ctx.fillText(node.id, x, y + r * 2.1 + 3 / globalScale);
         ctx.restore();
       }}
       nodePointerAreaPaint={(node, color, ctx) => {

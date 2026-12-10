@@ -86,8 +86,9 @@ function Welcome({
               question on the left, or build your own
             </li>
             <li>
-              <span className="font-mono text-proof">2.</span> watch the green
-              trail — the facts the answer travels through light up in the graph
+              <span className="font-mono text-proof">2.</span> watch the
+              thought fire — the proof travels the network fact by fact, in
+              the order it was deduced
             </li>
             <li>
               <span className="font-mono text-proof">3.</span> check the
@@ -303,7 +304,7 @@ export default function App() {
         {/* Center: graph canvas */}
         <main
           ref={canvasRef}
-          className="dot-grid relative min-w-0 flex-1 overflow-hidden rounded-xl border border-hair bg-bg"
+          className="neural-field relative min-w-0 flex-1 overflow-hidden rounded-xl border border-hair bg-bg"
         >
           {graphError && (
             <div className="absolute inset-0 flex items-center justify-center p-8">
@@ -337,9 +338,9 @@ export default function App() {
           )}
           {graph && graph.nodes.length > 0 && (
             <div className="pointer-events-none absolute bottom-3 left-4 font-sans text-[11px] text-dim">
-              drag nodes · hover an edge for its fact · pick an answer to light
-              its proof · <span className="font-mono">/</span> to ask ·{" "}
-              <span className="font-mono">esc</span> closes panes
+              drag neurons · hover a connection for its fact · pick an answer
+              to watch the thought fire · <span className="font-mono">/</span>{" "}
+              to ask · <span className="font-mono">esc</span> closes panes
             </div>
           )}
           {!welcomed && graph && graph.nodes.length > 0 && (

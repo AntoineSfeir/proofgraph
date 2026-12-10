@@ -25,6 +25,7 @@
   --color-select: #d97706;  /* the selected element / cited passage */
   --color-focus: #0ea5e9;   /* interactive focus */
   --color-danger: #f87171;  /* errors */
+  --color-vignette: rgba(0, 0, 0, 0.4);
   --color-mark: #fef3c7;    /* text atop the citation highlight */
 
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -78,6 +79,7 @@
   --color-select: #b45309;
   --color-focus: #0369a1;
   --color-danger: #b91c1c;
+  --color-vignette: rgba(29, 36, 48, 0.07);
   --color-mark: #713f12;
 
   --shadow-float: 0 18px 50px rgba(29, 36, 48, 0.18), 0 0 0 1px rgba(29, 36, 48, 0.05);
@@ -148,10 +150,15 @@ body {
   background: var(--color-proof);
 }
 
-/* Faint dot grid behind the graph canvas */
-.dot-grid {
-  background-image: radial-gradient(circle, var(--color-grid) 1px, transparent 1px);
-  background-size: 24px 24px;
+/* The tissue behind the network: two faint fields, a depth vignette,
+ * and sparse synaptic dust. */
+.neural-field {
+  background-image:
+    radial-gradient(90rem 60rem at 72% 18%, color-mix(in srgb, var(--color-focus) 5%, transparent), transparent 62%),
+    radial-gradient(80rem 55rem at 18% 85%, color-mix(in srgb, var(--color-proof) 4%, transparent), transparent 62%),
+    radial-gradient(ellipse at 50% 45%, transparent 52%, var(--color-vignette) 125%),
+    radial-gradient(circle, var(--color-grid) 1px, transparent 1px);
+  background-size: auto, auto, auto, 30px 30px;
 }
 
 /* One-shot glow when a cited passage scrolls into view */
