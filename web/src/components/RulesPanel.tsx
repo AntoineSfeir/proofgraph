@@ -71,8 +71,8 @@ export default function RulesPanel({ onClose }: Props) {
   const rest = rules?.filter((r) => r.status !== "active") ?? [];
 
   return (
-    <div className="flex h-full flex-col border-l border-line bg-surface">
-      <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+    <div className="flex h-full flex-col bg-surface">
+      <div className="flex items-center justify-between gap-2 border-b border-hair px-4 py-2.5">
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">
             rulebook
@@ -86,7 +86,7 @@ export default function RulesPanel({ onClose }: Props) {
         <button
           onClick={onClose}
           aria-label="Close rules panel"
-          className="rounded-sm px-2 py-1 text-xs text-muted transition-colors hover:bg-raised hover:text-fg"
+          className="rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-raised hover:text-fg"
         >
           ✕
         </button>
@@ -94,7 +94,7 @@ export default function RulesPanel({ onClose }: Props) {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && (
-          <div className="m-3 border border-red-900/60 bg-red-950/30 px-3 py-2 text-xs text-red-300">
+          <div className="m-3 rounded-lg border border-red-900/60 bg-red-950/30 px-3 py-2 font-sans text-xs text-red-300">
             {error}
           </div>
         )}
@@ -106,7 +106,7 @@ export default function RulesPanel({ onClose }: Props) {
           const isOpen = open === r.id;
           const isActive = r.status === "active";
           return (
-            <div key={r.id} className="border-b border-line/60">
+            <div key={r.id} className="border-b border-hair">
               <button
                 onClick={() => setOpen(isOpen ? null : r.id)}
                 className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-raised/60"
@@ -119,9 +119,11 @@ export default function RulesPanel({ onClose }: Props) {
                     {r.name}
                   </span>
                   <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[10px]">
-                    <span className="border border-line px-1.5 py-px text-dim">{r.origin}</span>
+                    <span className="rounded-full border border-line px-2 py-px text-dim">
+                      {r.origin}
+                    </span>
                     <span
-                      className={`border px-1.5 py-px ${
+                      className={`rounded-full border px-2 py-px ${
                         isActive
                           ? "border-proof/40 text-proof"
                           : "border-line text-dim"

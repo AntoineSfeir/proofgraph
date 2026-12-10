@@ -34,10 +34,10 @@ export default function SourceViewer({ focus, onClose }: Props) {
   }, [text, focus.start]);
 
   return (
-    <div className="flex h-full flex-col border-l border-line bg-surface">
-      <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+    <div className="flex h-full flex-col bg-surface">
+      <div className="flex items-center justify-between gap-2 border-b border-hair px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 border border-select/40 bg-select/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-select">
+          <span className="shrink-0 rounded-full border border-select/40 bg-select/10 px-2 py-px text-[10px] font-semibold uppercase tracking-wide text-select">
             source
           </span>
           <span className="truncate text-xs text-muted">{focus.path}</span>
@@ -45,14 +45,14 @@ export default function SourceViewer({ focus, onClose }: Props) {
         <button
           onClick={onClose}
           aria-label="Close source viewer"
-          className="shrink-0 rounded-sm px-2 py-1 text-xs text-muted transition-colors hover:bg-raised hover:text-fg"
+          className="shrink-0 rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-raised hover:text-fg"
         >
           ✕
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
         {error && (
-          <div className="border border-red-900/60 bg-red-950/30 px-3 py-2 text-sm text-red-300">
+          <div className="rounded-lg border border-red-900/60 bg-red-950/30 px-3 py-2 font-sans text-sm text-red-300">
             {error}
           </div>
         )}

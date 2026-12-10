@@ -1,16 +1,21 @@
 @import "tailwindcss";
 @import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/inter";
 
 /*
- * Terminal, professionally dressed: one restrained charcoal theme,
- * JetBrains Mono for everything the machine says, serif for the documents
- * it cites. Flat panes, 1px lines, no theatrics.
+ * Terminal, professionally dressed — second edition. The charcoal stays,
+ * the machine still speaks JetBrains Mono and the documents still read in
+ * serif, but the furniture is softer: floating rounded panes, hairline
+ * borders, deep soft shadows, Inter for the explanatory prose, and one
+ * signature spectrum hairline built from the validated accent hues.
  */
 @theme {
   --color-bg: #0c0e12;
   --color-surface: #11141a;
   --color-raised: #161b24;
   --color-line: #242c3a;
+  --color-hair: rgba(215, 222, 233, 0.1);
+  --color-faint: rgba(215, 222, 233, 0.04);
   --color-fg: #d7dee9;
   --color-muted: #8b94a7;
   --color-dim: #566070;
@@ -21,7 +26,12 @@
   --color-focus: #0ea5e9;   /* interactive focus */
 
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-sans: "Inter Variable", "Helvetica Neue", Arial, sans-serif;
   --font-serif: "Charter", "Georgia", "Iowan Old Style", serif;
+
+  /* Deep, soft elevation for floating panes and overlays */
+  --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-lift: 0 6px 16px rgba(0, 0, 0, 0.35);
 }
 
 html,
@@ -54,10 +64,29 @@ body {
 }
 *::-webkit-scrollbar-thumb {
   background: #242c3a;
-  border-radius: 0;
+  border-radius: 4px;
 }
 *::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* The signature: a one-pixel spectrum strip drawn from the accent hues.
+ * Decorative only — data colors stay the three validated accents. */
+.spectrum-hairline {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(16, 185, 129, 0.9),
+    rgba(14, 165, 233, 0.9),
+    rgba(139, 92, 246, 0.8),
+    rgba(217, 119, 6, 0.9)
+  );
+  opacity: 0.65;
+}
+
+/* Confidence meter fill: proof-green flowing into focus-blue */
+.meter-fill {
+  background: linear-gradient(90deg, #10b981, #0ea5e9);
 }
 
 /* Faint dot grid behind the graph canvas */

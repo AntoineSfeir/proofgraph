@@ -119,11 +119,11 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
   }
 
   const selectCls =
-    "min-w-0 flex-1 appearance-none border border-line bg-bg px-2 py-1.5 text-[12px] text-fg outline-none transition-colors focus:border-focus";
+    "min-w-0 flex-1 appearance-none rounded-lg border border-line bg-bg px-2.5 py-1.5 text-[12px] text-fg outline-none transition-colors focus:border-focus";
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-line p-3">
+      <div className="border-b border-hair p-3">
         <div className="mb-1.5 flex items-baseline justify-between">
           <label className="text-[10px] font-semibold uppercase tracking-[0.16em] text-dim">
             ask a question
@@ -171,12 +171,12 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
               <button
                 onClick={runGuided}
                 disabled={busy || !rel}
-                className="shrink-0 border border-proof/50 bg-proof/10 px-4 text-[12px] font-medium text-proof transition-colors hover:bg-proof/20 disabled:opacity-50"
+                className="shrink-0 rounded-lg border border-proof/50 bg-proof/10 px-4 text-[12px] font-medium text-proof transition-colors hover:bg-proof/20 disabled:opacity-50"
               >
                 {busy ? "proving…" : "prove it"}
               </button>
             </div>
-            <div className="text-[10px] text-dim">
+            <div className="font-sans text-[10.5px] text-dim">
               “anyone / anything” asks the graph to fill in the blank
             </div>
           </div>
@@ -186,7 +186,7 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
               e.preventDefault();
               void run(goal);
             }}
-            className="flex items-stretch border border-line bg-bg transition-colors focus-within:border-focus"
+            className="flex items-stretch overflow-hidden rounded-lg border border-line bg-bg transition-colors focus-within:border-focus"
           >
             <span className="flex items-center pl-2.5 pr-1 text-proof">❯</span>
             <input
@@ -208,14 +208,14 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
         )}
 
         {error && (
-          <div className="mt-2 border border-red-900/60 bg-red-950/30 px-2 py-1 text-[11px] text-red-300">
+          <div className="mt-2 rounded-lg border border-red-900/60 bg-red-950/30 px-2.5 py-1 font-sans text-[11px] text-red-300">
             {error}
           </div>
         )}
       </div>
 
       {/* Example questions */}
-      <div className="border-b border-line px-3 py-2.5">
+      <div className="border-b border-hair px-3 py-2.5">
         <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-dim">
           try one
         </div>
@@ -227,10 +227,12 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
                 setGoal(ex.goal);
                 void run(ex.goal, ex.question);
               }}
-              className="block w-full border border-transparent px-2 py-1 text-left transition-colors hover:border-line hover:bg-raised/60"
+              className="block w-full rounded-lg border border-transparent px-2 py-1 text-left transition-colors hover:border-hair hover:bg-raised/60"
             >
-              <span className="text-[12px] text-muted">{ex.question}</span>
-              {ex.note && <span className="ml-1.5 text-[10px] text-dim">— {ex.note}</span>}
+              <span className="font-sans text-[12px] text-muted">{ex.question}</span>
+              {ex.note && (
+                <span className="ml-1.5 font-sans text-[10.5px] text-dim">— {ex.note}</span>
+              )}
             </button>
           ))}
         </div>
@@ -238,7 +240,7 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {!asked && !busy && (
-          <div className="mt-4 px-2 text-center text-[12px] leading-relaxed text-dim">
+          <div className="mt-4 px-2 text-center font-sans text-[12px] leading-relaxed text-dim">
             answers appear here — every one with a complete,
             <br />
             clickable chain of evidence behind it
@@ -248,7 +250,7 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
           <div className="mb-2 text-[11px] text-dim">{lastQuestion}</div>
         )}
         {asked && answers.length === 0 && !busy && (
-          <div className="fade-up mt-4 px-2 text-[12px] leading-relaxed">
+          <div className="fade-up mt-4 px-2 font-sans text-[12px] leading-relaxed">
             <div className="text-center text-dim">
               <span className="text-muted">no proof found</span>
               <br />
@@ -257,16 +259,16 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
               so proofgraph says so instead of guessing
             </div>
             {missing.length > 0 && (
-              <div className="mt-4 border border-focus/30 bg-focus/5 p-2.5">
-                <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-focus">
+              <div className="mt-4 rounded-xl border border-focus/30 bg-focus/5 p-3">
+                <div className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-focus">
                   what would close the gap
                 </div>
                 {missing.map((m, i) => (
                   <div key={i} className="mb-1 text-[11.5px] text-muted">
                     if established:{" "}
                     {m.assume.map((a, j) => (
-                      <span key={j} className="text-fg">
-                        {j > 0 && <span className="text-dim"> and </span>}
+                      <span key={j} className="font-mono text-fg">
+                        {j > 0 && <span className="font-sans text-dim"> and </span>}
                         {a.subject} {a.relation.replaceAll("_", " ")} {a.object}
                       </span>
                     ))}
@@ -289,10 +291,10 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
             <button
               key={i}
               onClick={() => onSelect(a)}
-              className={`fade-up mb-2 block w-full border px-3 py-2 text-left transition-colors ${
+              className={`fade-up mb-2 block w-full rounded-xl border px-3 py-2.5 text-left transition-all ${
                 isSel
                   ? "border-select/70 bg-select/5"
-                  : "border-line bg-bg/60 hover:border-dim"
+                  : "border-line bg-bg/60 hover:border-dim hover:shadow-lift"
               }`}
               style={isSel ? { borderLeftWidth: 3 } : undefined}
             >
@@ -307,7 +309,7 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
                 <span className="flex shrink-0 items-baseline gap-1.5">
                   {a.proofCount > 1 && (
                     <span
-                      className="border border-proof/40 bg-proof/10 px-1 py-px text-[9.5px] text-proof"
+                      className="rounded-full border border-proof/40 bg-proof/10 px-1.5 py-px text-[9.5px] text-proof"
                       title="independently corroborated: multiple distinct proof chains reach this answer"
                     >
                       ×{a.proofCount} proofs
@@ -329,9 +331,9 @@ export default function AskPanel({ onAnswers, onSelect, answers, selected }: Pro
                   </span>
                 </span>
               </div>
-              <div className="mt-1.5 h-0.5 overflow-hidden bg-line">
+              <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
                 <div
-                  className="h-full bg-proof transition-[width]"
+                  className="meter-fill h-full rounded-full transition-[width]"
                   style={{ width: `${Math.round(conf * 100)}%` }}
                 />
               </div>

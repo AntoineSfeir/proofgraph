@@ -23,13 +23,14 @@ function Welcome({
 }) {
   return (
     <div className="absolute inset-0 z-10 flex items-center justify-center bg-bg/70 p-8 backdrop-blur-[2px]">
-      <div className="fade-up max-w-md border border-line bg-surface shadow-2xl">
-        <div className="border-b border-line px-5 py-3">
-          <span className="text-[13px] font-semibold text-fg">
+      <div className="fade-up max-w-md overflow-hidden rounded-2xl border border-hair bg-surface shadow-float">
+        <div className="px-6 pt-5">
+          <span className="text-[13.5px] font-semibold text-fg">
             every answer comes with receipts
           </span>
         </div>
-        <div className="space-y-3 px-5 py-4 text-[12px] leading-relaxed text-muted">
+        <div className="spectrum-hairline mx-6 mt-3" />
+        <div className="space-y-3 px-6 py-4 font-sans text-[12.5px] leading-relaxed text-muted">
           <p>
             proofgraph reads documents, keeps only facts it can point back to,
             and answers questions by chaining those facts together —{" "}
@@ -37,37 +38,38 @@ function Welcome({
           </p>
           <ol className="space-y-2">
             <li>
-              <span className="text-proof">1.</span> ask — pick a question on
-              the left, or build your own
+              <span className="font-mono text-proof">1.</span> ask — pick a
+              question on the left, or build your own
             </li>
             <li>
-              <span className="text-proof">2.</span> watch the green trail — the
-              facts the answer travels through light up in the graph
+              <span className="font-mono text-proof">2.</span> watch the green
+              trail — the facts the answer travels through light up in the graph
             </li>
             <li>
-              <span className="text-proof">3.</span> check the evidence — click
-              any quoted line to see the original sentence, highlighted
+              <span className="font-mono text-proof">3.</span> check the
+              evidence — click any quoted line to see the original sentence,
+              highlighted
             </li>
           </ol>
           <p className="text-dim">
-            this demo was read from two short fictional music-press articles:
+            this demo was read from fictional music-press articles:
           </p>
           <div className="flex flex-wrap gap-1.5">
             {docs.map((d) => (
               <button
                 key={d}
                 onClick={() => onBrowse(d)}
-                className="border border-line px-2 py-0.5 text-[11px] text-muted transition-colors hover:border-dim hover:text-fg"
+                className="rounded-full border border-line px-2.5 py-0.5 font-mono text-[11px] text-muted transition-colors hover:border-dim hover:text-fg"
               >
                 {d.split("/").pop()}
               </button>
             ))}
           </div>
         </div>
-        <div className="border-t border-line px-5 py-3 text-right">
+        <div className="border-t border-hair bg-raised/40 px-6 py-3.5 text-right">
           <button
             onClick={onDismiss}
-            className="border border-proof/50 bg-proof/10 px-4 py-1.5 text-[12px] font-medium text-proof transition-colors hover:bg-proof/20"
+            className="rounded-lg border border-proof/50 bg-proof/10 px-4 py-1.5 text-[12px] font-medium text-proof transition-colors hover:bg-proof/20"
           >
             got it — let me try
           </button>
@@ -126,13 +128,13 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-10 items-center gap-3 border-b border-line bg-raised px-4">
+      <header className="flex h-10 items-center gap-3 bg-raised px-4">
         <div className="flex items-baseline gap-2">
           <span className="font-semibold text-proof">❯</span>
           <h1 className="text-[13px] font-semibold tracking-tight text-fg">
             proofgraph
           </h1>
-          <span className="hidden text-[11px] text-dim lg:inline">
+          <span className="hidden font-sans text-[11px] text-dim lg:inline">
             facts trace to sources · rules trace to evidence
           </span>
         </div>
@@ -174,10 +176,11 @@ export default function App() {
           </button>
         </div>
       </header>
+      <div className="spectrum-hairline shrink-0" />
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 gap-2 p-2">
         {/* Left: ask + answers + proof tree */}
-        <aside className="flex w-[25rem] shrink-0 flex-col border-r border-line bg-surface">
+        <aside className="flex w-[25rem] shrink-0 flex-col overflow-hidden rounded-xl border border-hair bg-surface">
           <div className="min-h-0 flex-1">
             <AskPanel
               answers={answers}
@@ -190,7 +193,7 @@ export default function App() {
             />
           </div>
           {selected && (
-            <div className="fade-up max-h-[48%] overflow-y-auto border-t border-line p-3">
+            <div className="fade-up max-h-[48%] overflow-y-auto border-t border-hair p-3">
               <div className="mb-2 flex items-center gap-2">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-dim">
                   proof
@@ -210,10 +213,13 @@ export default function App() {
         </aside>
 
         {/* Center: graph canvas */}
-        <main ref={canvasRef} className="dot-grid relative min-w-0 flex-1 bg-bg">
+        <main
+          ref={canvasRef}
+          className="dot-grid relative min-w-0 flex-1 overflow-hidden rounded-xl border border-hair bg-bg"
+        >
           {graphError && (
             <div className="absolute inset-0 flex items-center justify-center p-8">
-              <div className="max-w-sm border border-line bg-surface p-5 text-center text-xs leading-relaxed text-muted">
+              <div className="max-w-sm rounded-xl border border-hair bg-surface p-5 text-center font-sans text-xs leading-relaxed text-muted shadow-lift">
                 couldn’t reach the api ({graphError})
                 <br />
                 <span className="text-dim">start it with</span>{" "}
@@ -224,7 +230,7 @@ export default function App() {
           )}
           {graph && graph.nodes.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center p-8">
-              <div className="max-w-sm border border-line bg-surface p-5 text-center text-xs leading-relaxed text-muted">
+              <div className="max-w-sm rounded-xl border border-hair bg-surface p-5 text-center font-sans text-xs leading-relaxed text-muted shadow-lift">
                 the graph is empty
                 <br />
                 <span className="text-dim">seed it:</span>{" "}
@@ -241,7 +247,7 @@ export default function App() {
             />
           )}
           {graph && graph.nodes.length > 0 && (
-            <div className="pointer-events-none absolute bottom-3 left-4 text-[10.5px] text-dim">
+            <div className="pointer-events-none absolute bottom-3 left-4 font-sans text-[11px] text-dim">
               drag nodes · hover an edge for its fact · pick an answer to light
               its proof
             </div>
@@ -260,12 +266,12 @@ export default function App() {
 
         {/* Right: source viewer or rulebook */}
         {rightPane?.kind === "source" && (
-          <aside className="slide-in w-[34rem] shrink-0">
+          <aside className="slide-in w-[34rem] shrink-0 overflow-hidden rounded-xl border border-hair shadow-float">
             <SourceViewer focus={rightPane.focus} onClose={() => setRightPane(null)} />
           </aside>
         )}
         {rightPane?.kind === "rules" && (
-          <aside className="slide-in w-[30rem] shrink-0">
+          <aside className="slide-in w-[30rem] shrink-0 overflow-hidden rounded-xl border border-hair shadow-float">
             <RulesPanel onClose={() => setRightPane(null)} />
           </aside>
         )}

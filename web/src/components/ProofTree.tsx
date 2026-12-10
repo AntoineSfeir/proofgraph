@@ -40,7 +40,7 @@ export default function ProofTree({ node, depth = 0, onOpenSource, activeSource 
                 onClick={() =>
                   onOpenSource({ path: f.sourceDoc!, start: f.spanStart!, end: f.spanEnd! })
                 }
-                className={`mt-1 block w-full border-l-2 px-2 py-1 text-left text-[12px] leading-snug transition-colors ${
+                className={`mt-1 block w-full rounded-md border-l-2 px-2.5 py-1.5 text-left text-[12px] leading-snug transition-colors ${
                   isActive
                     ? "border-select bg-select/10 text-fg"
                     : "border-line bg-raised/70 text-muted hover:border-select/70 hover:text-fg"
@@ -69,7 +69,7 @@ export default function ProofTree({ node, depth = 0, onOpenSource, activeSource 
         {goal} <span className="tabular-nums text-dim">[{conf}]</span>
       </div>
       <div className="mt-0.5 flex items-center gap-1.5">
-        <span className="border border-select/40 bg-select/10 px-1.5 py-px text-[10px] text-select">
+        <span className="rounded-full border border-select/40 bg-select/10 px-2 py-px text-[10px] text-select">
           {node.rule?.name}
         </span>
         <span className="text-[10px] tabular-nums text-dim">
