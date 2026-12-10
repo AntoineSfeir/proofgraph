@@ -27,8 +27,11 @@ function parseGoal(input: string): Atom {
       `Goal must be three terms: "<subject> <relation> <object>", got: "${input}"`,
     );
   }
+  // Underscores stand for spaces in entity names: velvet_antenna → "velvet antenna".
+  // Relations keep their underscores (signed_to stays signed_to).
+  const entity = (t: string) => (t.startsWith("?") ? t : t.replaceAll("_", " "));
   const [subject, relation, object] = parts as [string, string, string];
-  return { subject, relation, object };
+  return { subject: entity(subject), relation, object: entity(object) };
 }
 
 async function main(): Promise<void> {
@@ -112,6 +115,13 @@ async function main(): Promise<void> {
         break;
       }
 
+      case "seed-demo": {
+        const { seedDemo } = await import("./seed.js");
+        const n = seedDemo(store, new URL("..", import.meta.url));
+        console.log(`Seeded ${n} demo facts with verified spans.`);
+        break;
+      }
+
       case "stats": {
         console.log(`facts: ${store.factCount()}`);
         console.log(`rules: ${store.activeRules().length} active`);
@@ -128,6 +138,7 @@ async function main(): Promise<void> {
             '  ask "<subject> <relation> <object>"   (terms starting with ? are variables)',
             "  facts",
             "  alias <name> <canonical>",
+            "  seed-demo        (offline demo facts, no API needed)",
             "  stats",
           ].join("\n"),
         );

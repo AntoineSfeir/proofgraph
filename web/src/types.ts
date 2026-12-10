@@ -1,0 +1,70 @@
+/** Mirrors of the server's wire types. */
+
+export interface Fact {
+  id: number;
+  subject: string;
+  relation: string;
+  object: string;
+  sourceDoc: string | null;
+  evidenceQuote: string | null;
+  spanStart: number | null;
+  spanEnd: number | null;
+  confidence: number;
+  extractor: string;
+  createdAt: string;
+}
+
+export interface Atom {
+  subject: string;
+  relation: string;
+  object: string;
+}
+
+export interface Rule {
+  id: number;
+  name: string;
+  head: Atom;
+  body: Atom[];
+  confidence: number;
+  origin: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface ProofNode {
+  goal: Atom;
+  confidence: number;
+  fact?: Fact;
+  rule?: Rule;
+  children?: ProofNode[];
+}
+
+export interface Answer {
+  bindings: Record<string, string>;
+  proof: ProofNode;
+}
+
+export interface GraphNode {
+  id: string;
+  degree: number;
+}
+
+export interface GraphLink {
+  source: string;
+  target: string;
+  relation: string;
+  factId: number;
+  confidence: number;
+}
+
+export interface GraphPayload {
+  nodes: GraphNode[];
+  links: GraphLink[];
+}
+
+/** What the SourceViewer shows: a doc plus the span to highlight. */
+export interface DocFocus {
+  path: string;
+  start: number;
+  end: number;
+}

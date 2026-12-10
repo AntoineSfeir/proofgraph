@@ -10,6 +10,8 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "dev": "tsx src/cli.ts",
+    "server": "tsx src/server.ts",
+    "ui": "npm --prefix web run dev",
     "test": "tsx src/test.ts"
   },
   "engines": {

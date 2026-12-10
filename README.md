@@ -18,6 +18,21 @@ npm install
 npm test          # offline smoke test, no API needed
 ```
 
+### The UI (no API credentials needed)
+
+```bash
+npx tsx src/cli.ts load-rules corpus/sample/rules.json
+npx tsx src/cli.ts seed-demo    # demo facts with verified source spans
+npm run server                  # API on :4321
+npm run ui                      # Vite dev server on :5173
+```
+
+Open http://localhost:5173 — a force-directed graph of the knowledge base, an
+ask panel, and a proof-tree inspector. Select an answer and the proof's entities
+and edges light up in the graph; click any cited quote and the source document
+opens with the exact passage highlighted. Entity names use underscores in
+queries (`velvet_antenna based_in ?city`); relations keep theirs.
+
 Try the reasoning engine on the bundled sample corpus (fictional music-scene documents):
 
 ```bash
@@ -68,6 +83,6 @@ Database path defaults to `./proofgraph.db` (override with `PROOFGRAPH_DB`). Ext
 ## Roadmap
 
 - [x] P0/P1 — extraction with span verification, provenance store, backward chainer with proof trees
-- [ ] P2 — React UI: graph explorer, proof-tree inspector with source highlighting
+- [x] P2 — React UI: graph explorer, proof-tree inspector with source highlighting
 - [ ] P3 — evolution loop: LLM-proposed rules scored against held-out eval questions, archive + lineage
 - [ ] P4 — local extraction lane (GLiNER), contradiction sweep, statistical rule mining
