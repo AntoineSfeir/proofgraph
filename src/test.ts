@@ -121,4 +121,75 @@ const chainer = new Chainer(store);
 }
 
 store.close();
+
+// ── Evolution loop ───────────────────────────────────────────────────────────
+// A store with facts, eval questions, and ZERO rules must discover a rule set
+// that answers every eval question — and must reject productive-but-wrong rules.
+{
+  const { evolve } = await import("./evolve/evolve.js");
+  const { benchmark } = await import("./evolve/benchmark.js");
+
+  const s2 = new Store(":memory:");
+  const facts2: Array<[string, string, string]> = [
+    ["velvet antenna", "signed_to", "copper wire records"],
+    ["hollow palms", "signed_to", "copper wire records"],
+    ["meridian audio group", "acquired", "copper wire records"],
+    ["meridian audio group", "based_in", "new orleans"],
+    ["velvet antenna", "performs_at", "saturn lounge"],
+    ["saturn lounge", "located_in", "lafayette"],
+    ["ramona quave", "member_of", "velvet antenna"],
+    ["ramona quave", "manages", "hollow palms"],
+  ];
+  for (const [subj, rel, obj] of facts2) {
+    s2.insertFact({
+      subject: subj,
+      relation: rel,
+      object: obj,
+      sourceDoc: null,
+      evidenceQuote: null,
+      spanStart: null,
+      spanEnd: null,
+      confidence: 1.0,
+      extractor: "seed",
+    });
+  }
+  const evals = JSON.parse(
+    readFileSync(new URL("../corpus/sample/evals.json", import.meta.url), "utf8"),
+  ) as Array<{ goal: string; expected: Record<string, string>[] }>;
+  const { parseGoal } = await import("./goal.js");
+  for (const q of evals) {
+    const expected = q.expected.map((b) =>
+      Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v.replaceAll("_", " ")])),
+    );
+    s2.insertEvalQuestion(parseGoal(q.goal), expected);
+  }
+
+  const zeroRules = benchmark(s2, s2.evalQuestions(), s2.activeRules());
+  assert.ok(zeroRules.correct < zeroRules.expectedTotal, "baseline is beatable");
+
+  const report = evolve(s2, { maxGenerations: 10 });
+  assert.ok(report.after.correct > report.before.correct, "evolution improved coverage");
+  assert.equal(
+    report.after.correct,
+    report.after.expectedTotal,
+    `full coverage after evolution, got ${report.after.correct}/${report.after.expectedTotal}`,
+  );
+  assert.equal(report.after.spurious, 0, "no spurious answers accepted");
+
+  // Lineage: every active mined rule carries proposed → validated → activated.
+  const activeMined = s2.allRules().filter((r) => r.status === "active" && r.origin === "mined");
+  assert.ok(activeMined.length >= 3, `expected ≥3 discovered rules, got ${activeMined.length}`);
+  const events = s2.lineage();
+  for (const r of activeMined) {
+    const mine = events.filter((e) => e.ruleId === r.id).map((e) => e.event);
+    assert.deepEqual(mine, ["proposed", "validated", "activated"], `lineage for ${r.name}`);
+  }
+
+  // Determinism: a second run from the same state is a no-op (fixpoint reached).
+  const again = evolve(s2, { maxGenerations: 10 });
+  assert.equal(again.after.correct, report.after.correct, "evolution is at a fixpoint");
+
+  s2.close();
+}
+
 console.log("All smoke tests passed.");

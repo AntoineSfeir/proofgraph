@@ -1,0 +1,26 @@
+[
+  {
+    "goal": "velvet_antenna performed_in ?city",
+    "expected": [{ "?city": "lafayette" }]
+  },
+  {
+    "goal": "ramona_quave performed_in ?city",
+    "expected": [{ "?city": "lafayette" }]
+  },
+  {
+    "goal": "velvet_antenna signed_to ?label",
+    "expected": [{ "?label": "copper wire records" }, { "?label": "meridian audio group" }]
+  },
+  {
+    "goal": "hollow_palms signed_to ?label",
+    "expected": [{ "?label": "copper wire records" }, { "?label": "meridian audio group" }]
+  },
+  {
+    "goal": "velvet_antenna based_in ?city",
+    "expected": [{ "?city": "new orleans" }]
+  },
+  {
+    "goal": "hollow_palms based_in ?city",
+    "expected": [{ "?city": "new orleans" }]
+  }
+]

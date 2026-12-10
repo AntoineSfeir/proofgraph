@@ -11,6 +11,13 @@ import type { Store } from "../db.js";
 
 const MAX_DEPTH = 8;
 const MAX_ANSWERS = 50;
+/**
+ * Hard ceiling on proof-search node expansions per query. Recursive rules
+ * (which the evolution loop freely proposes) can otherwise blow up the search
+ * exponentially; exhausting the budget simply means "no proof found within
+ * bounds", which keeps the kernel deterministic and always-terminating.
+ */
+const MAX_EXPANSIONS = 20_000;
 
 export function isVar(term: string): boolean {
   return term.startsWith("?");
@@ -73,9 +80,14 @@ interface ProofState {
 export class Chainer {
   private rules: Rule[];
   private counter = 0;
+  private expansions = 0;
 
-  constructor(private store: Store) {
-    this.rules = store.activeRules();
+  /** Rules default to the store's active set; pass a set explicitly to score candidates. */
+  constructor(
+    private store: Store,
+    rules?: Rule[],
+  ) {
+    this.rules = rules ?? store.activeRules();
   }
 
   /**
@@ -83,6 +95,7 @@ export class Chainer {
    * within the depth limit, best confidence first.
    */
   query(goal: Atom): Answer[] {
+    this.expansions = 0;
     const states = this.prove(goal, {}, 0, new Set());
     const seen = new Set<string>();
     const answers: Answer[] = [];
@@ -117,6 +130,7 @@ export class Chainer {
     visited: Set<string>,
   ): ProofState[] {
     if (depth > MAX_DEPTH) return [];
+    if (++this.expansions > MAX_EXPANSIONS) return [];
     const current = this.canonicalize(substAtom(goal, bindings));
     const goalKey = `${current.subject}|${current.relation}|${current.object}`;
     if (visited.has(goalKey)) return []; // cycle guard

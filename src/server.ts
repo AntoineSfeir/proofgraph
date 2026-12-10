@@ -14,7 +14,7 @@ import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Store } from "./db.js";
 import { Chainer } from "./reason/chainer.js";
-import type { Atom } from "./types.js";
+import { parseGoal } from "./goal.js";
 
 const PORT = Number(process.env.PROOFGRAPH_PORT ?? 4321);
 const DB_PATH = process.env.PROOFGRAPH_DB ?? "proofgraph.db";
@@ -30,18 +30,6 @@ function json(res: import("node:http").ServerResponse, status: number, body: unk
     "content-length": Buffer.byteLength(payload),
   });
   res.end(payload);
-}
-
-function parseGoal(input: string): Atom {
-  const parts = input.trim().split(/\s+/);
-  if (parts.length !== 3) {
-    throw new Error(`goal must be three terms, got "${input}"`);
-  }
-  // Underscores stand for spaces in entity names: velvet_antenna → "velvet antenna".
-  // Relations keep their underscores (signed_to stays signed_to).
-  const entity = (t: string) => (t.startsWith("?") ? t : t.replaceAll("_", " "));
-  const [subject, relation, object] = parts as [string, string, string];
-  return { subject: entity(subject), relation, object: entity(object) };
 }
 
 function buildGraph(): {

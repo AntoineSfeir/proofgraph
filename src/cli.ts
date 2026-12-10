@@ -16,23 +16,10 @@ import { readFileSync } from "node:fs";
 import { Store } from "./db.js";
 import { Chainer, renderProof } from "./reason/chainer.js";
 import { extractDocument } from "./extract.js";
-import type { Atom, DomainConfig, Rule } from "./types.js";
+import { parseGoal } from "./goal.js";
+import type { DomainConfig, Rule } from "./types.js";
 
 const DB_PATH = process.env.PROOFGRAPH_DB ?? "proofgraph.db";
-
-function parseGoal(input: string): Atom {
-  const parts = input.trim().split(/\s+/);
-  if (parts.length !== 3) {
-    throw new Error(
-      `Goal must be three terms: "<subject> <relation> <object>", got: "${input}"`,
-    );
-  }
-  // Underscores stand for spaces in entity names: velvet_antenna → "velvet antenna".
-  // Relations keep their underscores (signed_to stays signed_to).
-  const entity = (t: string) => (t.startsWith("?") ? t : t.replaceAll("_", " "));
-  const [subject, relation, object] = parts as [string, string, string];
-  return { subject: entity(subject), relation, object: entity(object) };
-}
 
 async function main(): Promise<void> {
   const [, , command, ...args] = process.argv;
@@ -115,6 +102,86 @@ async function main(): Promise<void> {
         break;
       }
 
+      case "load-evals": {
+        const [evalsPath] = args;
+        if (!evalsPath) throw new Error("usage: proofgraph load-evals <evals.json>");
+        const raw = JSON.parse(readFileSync(evalsPath, "utf8")) as Array<{
+          goal: string;
+          expected: Record<string, string>[];
+        }>;
+        store.clearEvalQuestions();
+        for (const q of raw) {
+          const expected = q.expected.map((b) =>
+            Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v.replaceAll("_", " ")])),
+          );
+          store.insertEvalQuestion(parseGoal(q.goal), expected);
+        }
+        console.log(`Loaded ${raw.length} eval questions.`);
+        break;
+      }
+
+      case "eval": {
+        const { benchmark } = await import("./evolve/benchmark.js");
+        const questions = store.evalQuestions();
+        const result = benchmark(store, questions, store.activeRules());
+        console.log(
+          `correct ${result.correct}/${result.expectedTotal} · spurious ${result.spurious} · rules ${store.activeRules().length}`,
+        );
+        for (const q of result.perQuestion) {
+          const question = questions.find((x) => x.id === q.questionId);
+          const g = question ? `${question.goal.subject} ${question.goal.relation} ${question.goal.object}` : `#${q.questionId}`;
+          console.log(
+            `  ${q.found === q.expected && q.spurious === 0 ? "✓" : "✗"} ${g}  (${q.found}/${q.expected}${q.spurious ? `, ${q.spurious} spurious` : ""})`,
+          );
+        }
+        break;
+      }
+
+      case "evolve": {
+        const { evolve } = await import("./evolve/evolve.js");
+        const useLLM = args.includes("--llm");
+        let proposer;
+        if (useLLM) {
+          const { proposeWithLLM } = await import("./evolve/propose.js");
+          const proposals = await proposeWithLLM(store, new Set());
+          console.log(`LLM proposed ${proposals.length} candidate rules.`);
+          proposer = () => proposals;
+        }
+        const report = evolve(store, { proposer });
+        for (const g of report.generations) {
+          const acc = g.accepted
+            ? `accepted ${g.accepted.name} (${g.accepted.shape}) → ${g.afterAccept?.correct}/${g.afterAccept?.expectedTotal} correct`
+            : "no candidate survived the gate";
+          console.log(`gen ${g.generation}: scored ${g.candidatesScored} candidates · ${acc}`);
+          for (const miss of g.nearMisses.slice(0, 5)) {
+            console.log(
+              `    rejected ${miss.candidate.name}: +correct but ${miss.result.spurious} spurious`,
+            );
+          }
+        }
+        console.log(
+          `evolution: ${report.before.correct}/${report.before.expectedTotal} → ${report.after.correct}/${report.after.expectedTotal} correct, ${report.after.spurious} spurious`,
+        );
+        break;
+      }
+
+      case "lineage": {
+        const rules = store.allRules();
+        const events = store.lineage();
+        for (const r of rules) {
+          const bodyStr = r.body
+            .map((a) => `${a.subject} ${a.relation} ${a.object}`)
+            .join(" ∧ ");
+          console.log(
+            `${r.status === "active" ? "●" : "○"} ${r.name} [${r.status}, ${r.origin}] ${r.head.subject} ${r.head.relation} ${r.head.object} :- ${bodyStr}`,
+          );
+          for (const e of events.filter((x) => x.ruleId === r.id)) {
+            console.log(`    ${e.createdAt} ${e.event} ${e.detail ? JSON.stringify(e.detail) : ""}`);
+          }
+        }
+        break;
+      }
+
       case "seed-demo": {
         const { seedDemo } = await import("./seed.js");
         const n = seedDemo(store, new URL("..", import.meta.url));
@@ -139,6 +206,10 @@ async function main(): Promise<void> {
             "  facts",
             "  alias <name> <canonical>",
             "  seed-demo        (offline demo facts, no API needed)",
+            "  load-evals <evals.json>",
+            "  eval             (score active rules against the eval set)",
+            "  evolve [--llm]   (propose rules, keep what provably helps)",
+            "  lineage          (every rule's history: proposed/validated/activated/rejected)",
             "  stats",
           ].join("\n"),
         );

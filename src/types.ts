@@ -64,6 +64,25 @@ export interface Answer {
   proof: ProofNode;
 }
 
+/** A held-out benchmark question for the evolution loop. */
+export interface EvalQuestion {
+  id: number;
+  goal: Atom;
+  /** The exhaustive set of acceptable bindings for the goal's variables. */
+  expected: Bindings[];
+  sourceDoc: string | null;
+}
+
+/** One event in a rule's history: proposed, validated, activated, rejected, archived. */
+export interface LineageEvent {
+  ruleId: number;
+  ruleName: string;
+  parentId: number | null;
+  event: string;
+  detail: unknown;
+  createdAt: string;
+}
+
 /** The result of extracting one document. */
 export interface ExtractionResult {
   accepted: number;

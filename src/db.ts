@@ -1,5 +1,5 @@
 import Database from "better-sqlite3";
-import type { Atom, Fact, Rule } from "./types.js";
+import type { Atom, Bindings, EvalQuestion, Fact, LineageEvent, Rule } from "./types.js";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS entities (
@@ -167,6 +167,81 @@ export class Store {
         .prepare("SELECT * FROM rules WHERE status = 'active'")
         .all() as RuleRow[]
     ).map(rowToRule);
+  }
+
+  allRules(): Rule[] {
+    return (
+      this.db.prepare("SELECT * FROM rules ORDER BY id").all() as RuleRow[]
+    ).map(rowToRule);
+  }
+
+  setRuleStatus(id: number, status: Rule["status"]): void {
+    this.db.prepare("UPDATE rules SET status = ? WHERE id = ?").run(status, id);
+  }
+
+  recordLineage(
+    ruleId: number,
+    event: string,
+    detail?: unknown,
+    parentId?: number,
+  ): void {
+    this.db
+      .prepare(
+        "INSERT INTO rule_lineage (rule_id, parent_id, event, detail) VALUES (?, ?, ?, ?)",
+      )
+      .run(ruleId, parentId ?? null, event, detail === undefined ? null : JSON.stringify(detail));
+  }
+
+  lineage(): LineageEvent[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT l.rule_id, r.name AS rule_name, l.parent_id, l.event, l.detail, l.created_at
+           FROM rule_lineage l JOIN rules r ON r.id = l.rule_id ORDER BY l.rowid`,
+        )
+        .all() as Array<{
+        rule_id: number;
+        rule_name: string;
+        parent_id: number | null;
+        event: string;
+        detail: string | null;
+        created_at: string;
+      }>
+    ).map((r) => ({
+      ruleId: r.rule_id,
+      ruleName: r.rule_name,
+      parentId: r.parent_id,
+      event: r.event,
+      detail: r.detail === null ? null : (JSON.parse(r.detail) as unknown),
+      createdAt: r.created_at,
+    }));
+  }
+
+  insertEvalQuestion(goal: Atom, expected: Bindings[], sourceDoc?: string): number {
+    const res = this.db
+      .prepare("INSERT INTO eval_questions (goal, expected, source_doc) VALUES (?, ?, ?)")
+      .run(JSON.stringify(goal), JSON.stringify(expected), sourceDoc ?? null);
+    return Number(res.lastInsertRowid);
+  }
+
+  evalQuestions(): EvalQuestion[] {
+    return (
+      this.db.prepare("SELECT * FROM eval_questions ORDER BY id").all() as Array<{
+        id: number;
+        goal: string;
+        expected: string;
+        source_doc: string | null;
+      }>
+    ).map((r) => ({
+      id: r.id,
+      goal: JSON.parse(r.goal) as Atom,
+      expected: JSON.parse(r.expected) as Bindings[],
+      sourceDoc: r.source_doc,
+    }));
+  }
+
+  clearEvalQuestions(): void {
+    this.db.prepare("DELETE FROM eval_questions").run();
   }
 
   factCount(): number {
